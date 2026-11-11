@@ -6,7 +6,7 @@ import { ResourceEditor } from "./ResourcePage";
 import { getResources } from "./resources";
 import { useDialog } from "../hooks/useDialog";
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Plus,
   Search,
@@ -49,6 +49,7 @@ export default function StudentsPage({
     [deleting, setDeleting] = useState(null),
     [busy, setBusy] = useState(false);
   useDialog(() => setDeleting(null), busy, Boolean(deleting));
+  const previousSort = useRef(sort);
   useEffect(() => {
     const timer = setTimeout(() => {
       setQuery(search);
@@ -59,7 +60,9 @@ export default function StudentsPage({
   useEffect(() => {
     const controller = new AbortController();
     setError("");
-    setData(null);
+    const sorting = previousSort.current !== sort;
+    previousSort.current = sort;
+    if (!sorting) setData(null);
     api(
       `/students?${new URLSearchParams({
         search: query,

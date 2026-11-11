@@ -1,8 +1,9 @@
 import DateInput from "../components/DateInput";
 import { t, tm } from "../services/i18n.js";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Plus, FileText, ChevronLeft, ChevronRight } from "lucide-react";
 import { useDialog } from "../hooks/useDialog";
+import { usePaymentFocus } from "../hooks/usePaymentFocus";
 import { api, download } from "../services/api";
 import Lookup from "../components/Lookup";
 import StudentLink from "../components/StudentLink";
@@ -46,6 +47,8 @@ export function PaymentEditor({ close, saved }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false);
+  const firstAllocatedId = invoices.find((row) => row.id in allocations)?.id;
+  const amountRef = usePaymentFocus(firstAllocatedId);
   useDialog(close, busy);
   useEffect(() => {
     setInvoices([]);
@@ -163,12 +166,6 @@ export function PaymentEditor({ close, saved }) {
               value={studentId}
               onChange={setStudentId}
             />
-            <AttendanceSummary
-              key={`${studentId}:${invoices[0]?.period ?? ""}`}
-              studentId={studentId}
-              initialPeriod={invoices[0]?.period}
-              disabled={busy}
-            />
             <div className="form-grid spaced">
               <label>
                 {t("Metoda")}
@@ -234,6 +231,7 @@ export function PaymentEditor({ close, saved }) {
                   </label>
                   {i.id in allocations && (
                     <input
+                      ref={i.id === firstAllocatedId ? amountRef : null}
                       aria-label={t("Shuma për ") + i.number}
                       inputMode="decimal"
                       pattern="[0-9]+([.][0-9]{1,2})?"
@@ -253,6 +251,12 @@ export function PaymentEditor({ close, saved }) {
             {studentId && !loading && !error && !invoices.length && (
               <p>{t("Nuk ka fatura të papaguara për këtë nxënës.")}</p>
             )}
+            <AttendanceSummary
+              key={`${studentId}:${invoices[0]?.period ?? ""}`}
+              studentId={studentId}
+              initialPeriod={invoices[0]?.period}
+              disabled={busy}
+            />
             <label className="spaced">
               {t("Shënime")}
               <textarea
@@ -312,6 +316,7 @@ export default function Finance({ kind, user, openReview }) {
     [action, setAction] = useState(null),
     [reason, setReason] = useState("");
   const missingMode = kind === "invoices" && status === "MISSING";
+  const previousSort = useRef(sort);
   useDialog(() => setAction(null), busy, Boolean(action));
   useEffect(() => {
     setPage(1);
@@ -322,8 +327,11 @@ export default function Finance({ kind, user, openReview }) {
   }, [kind]);
   useEffect(() => {
     const controller = new AbortController();
-    setData(null);
+    const sorting = previousSort.current !== sort;
+    previousSort.current = sort;
+    if (!sorting) setData(null);
     setError("");
+    const requestDelay = sorting ? 0 : 200;
     const timer = setTimeout(() => {
       const params = new URLSearchParams({
         page: String(page),
@@ -349,7 +357,7 @@ export default function Finance({ kind, user, openReview }) {
         .catch((e) => {
           if (!controller.signal.aborted) setError(e.message);
         });
-    }, 200);
+    }, requestDelay);
     return () => {
       clearTimeout(timer);
       controller.abort();

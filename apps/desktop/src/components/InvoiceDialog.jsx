@@ -1,9 +1,10 @@
 import DateInput from "./DateInput";
 import { t, tm } from "../services/i18n.js";
 import WhatsAppReminder from "./WhatsAppReminder";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Eye, Printer, Wallet } from "lucide-react";
 import { useDialog } from "../hooks/useDialog";
+import { usePaymentFocus } from "../hooks/usePaymentFocus";
 import { api, download } from "../services/api";
 import { calendarDay, date } from "../services/format";
 import Lookup from "./Lookup";
@@ -28,13 +29,18 @@ const statuses = {
     return t("Anuluar");
   },
 };
-function PaymentForm({ invoice, close, saved, onBusyChange }) {
+function PaymentForm({ invoice, formId, saved, onBusyChange }) {
+  const errorRef = useRef(null);
+  const amountRef = usePaymentFocus(invoice.id);
   const [amount, setAmount] = useState(invoice.balance),
     [paidAt, setPaidAt] = useState(calendarDay),
     [method, setMethod] = useState("CASH"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [key] = useState(crypto.randomUUID());
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
@@ -68,24 +74,18 @@ function PaymentForm({ invoice, close, saved, onBusyChange }) {
     }
   }
   return (
-    <form className="invoice-payment-form" onSubmit={submit}>
+    <form id={formId} className="invoice-payment-form" onSubmit={submit}>
       <h3>{t("Regjistro pagesën")}</h3>
       <p>
         {invoice.studentName} · {invoice.number}
         {t(" · Mbetja:")} {money(invoice.balance)}
       </p>
       <fieldset disabled={busy}>
-        <AttendanceSummary
-          studentId={invoice.studentId}
-          courseId={invoice.courseId}
-          initialPeriod={invoice.period}
-          disabled={busy}
-        />
         <div className="form-grid">
           <label>
             {t("Shuma e pagesës (€)")}
             <input
-              autoFocus
+              ref={amountRef}
               required
               inputMode="decimal"
               pattern="[0-9]+([.][0-9]{1,2})?"
@@ -111,25 +111,18 @@ function PaymentForm({ invoice, close, saved, onBusyChange }) {
             </select>
           </label>
         </div>
+        <AttendanceSummary
+          studentId={invoice.studentId}
+          courseId={invoice.courseId}
+          initialPeriod={invoice.period}
+          disabled={busy}
+        />
       </fieldset>
       {error && (
-        <div className="error" role="alert">
+        <div className="error" role="alert" ref={errorRef}>
           {tm(error)}
         </div>
       )}
-      <div className="modal-actions">
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={close}
-        >
-          {t("Mbyll")}
-        </button>
-        <button className="primary" disabled={busy}>
-          {busy ? t("Duke ruajtur…") : t("Ruaj pagesën")}
-        </button>
-      </div>
     </form>
   );
 }
@@ -141,6 +134,9 @@ export function InvoiceDialog({
   user,
 }) {
   const day = useSchoolDay();
+  const paymentFormId = useId();
+  const bodyRef = useRef(null);
+  const printRef = useRef(null);
   const [id, setId] = useState(initialId);
   const [debts, setDebts] = useState(null);
   const [correcting, setCorrecting] = useState(false);
@@ -183,6 +179,11 @@ export function InvoiceDialog({
       });
     return () => controller.abort();
   }, [id, revision]);
+  useEffect(() => {
+    if (!notice || payment) return;
+    bodyRef.current?.scrollTo({ top: 0 });
+    printRef.current?.focus({ preventScroll: true });
+  }, [notice, payment, invoice?.paidAmount]);
   async function preview(autoPrint = false) {
     await download(
       `/invoices/${id}/pdf`,
@@ -213,12 +214,18 @@ export function InvoiceDialog({
     setId(row.id);
   }
   const older = debts?.find((row) => row.period < invoice?.period);
+  const canPay =
+    payment &&
+    debts &&
+    !older &&
+    invoice?.status !== "VOID" &&
+    Number(invoice?.balance) > 0;
   const allocations =
     invoice?.allocations.filter((a) => !a.payment.reversedAt) ?? [];
   return (
     <div className="modal-backdrop">
       <section
-        className="modal wide invoice-dialog"
+        className="modal wide invoice-dialog invoice-detail-dialog"
         role="dialog"
         aria-modal="true"
         aria-label={t("Fatura")}
@@ -243,213 +250,237 @@ export function InvoiceDialog({
             ×
           </button>
         </div>
-        {error && (
-          <div className="error" role="alert">
-            {tm(error)}
+        {invoice && (
+          <div className="invoice-dialog-toolbar">
+            <button className="secondary" onClick={() => preview()}>
+              <Eye size={16} />
+              {t("Shiko PDF")}
+            </button>
+            <button
+              ref={printRef}
+              className="secondary"
+              onClick={() => preview(true)}
+            >
+              <Printer size={16} />
+              {t("Printo faturën")}
+            </button>
+            {invoice.status !== "VOID" &&
+              Number(invoice.balance) > 0 &&
+              !payment && (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setNotice("");
+                    setPayment(true);
+                  }}
+                >
+                  <Wallet size={16} />
+                  {t("Regjistro pagesën")}
+                </button>
+              )}
+            <WhatsAppReminder invoice={invoice} />
+            <span className={`invoice-state ${invoice.status.toLowerCase()}`}>
+              {statuses[invoice.status]}
+            </span>
           </div>
         )}
-        {notice && (
-          <div className="success" role="status">
-            {tm(notice)}
-          </div>
-        )}
-        {!invoice ? (
-          <p>{t("Duke ngarkuar faturën…")}</p>
-        ) : (
-          <>
-            <div className="invoice-dialog-toolbar">
-              <button className="secondary" onClick={() => preview()}>
-                <Eye size={16} />
-                {t("Shiko PDF")}
-              </button>
-              <button className="secondary" onClick={() => preview(true)}>
-                <Printer size={16} />
-                {t("Printo faturën")}
-              </button>
-              {invoice.status !== "VOID" &&
-                Number(invoice.balance) > 0 &&
-                !payment && (
-                  <button className="primary" onClick={() => setPayment(true)}>
-                    <Wallet size={16} />
-                    {t("Regjistro pagesën")}
-                  </button>
-                )}
-              <WhatsAppReminder invoice={invoice} />
-              <span className={`invoice-state ${invoice.status.toLowerCase()}`}>
-                {statuses[invoice.status]}
-              </span>
+        <div className="invoice-dialog-body" ref={bodyRef}>
+          {error && (
+            <div className="error" role="alert">
+              {tm(error)}
             </div>
-            <dl className="invoice-facts">
-              <div>
-                <dt>{t("Nxënësi")}</dt>
-                <dd>
-                  <StudentLink id={invoice.studentId}>
-                    {invoice.studentName}
-                  </StudentLink>
-                </dd>
-              </div>
-              <div>
-                <dt>{t("Data e faturës")}</dt>
-                <dd>{date(invoice.issuedAt)}</dd>
-              </div>
-              <div>
-                <dt>{t("Muaji")}</dt>
-                <dd>{invoice.period}</dd>
-              </div>
-              <div>
-                <dt>{t("Afati i pagesës")}</dt>
-                <dd>
-                  {date(invoice.dueDate)}{" "}
-                  <PaymentDeadline invoice={invoice} day={day} />
-                  {invoice.canUpdateDeadline &&
-                    invoice.registrationDueDate !==
-                      String(invoice.dueDate).slice(0, 10) && (
-                      <button
-                        className="text-button deadline-correction"
-                        disabled={correcting}
-                        onClick={correctDeadline}
-                      >
-                        {correcting
-                          ? t("Duke përditësuar…")
-                          : t("Vendos afatin sipas regjistrimit: {0}", [
-                              date(invoice.registrationDueDate),
-                            ])}
-                      </button>
-                    )}
-                </dd>
-              </div>
-            </dl>
-            <div className="table-scroll invoice-lines">
-              <table>
-                <thead>
-                  <tr>
-                    <th>{t("Përshkrimi")}</th>
-                    <th>{t("Sasia")}</th>
-                    <th>{t("Çmimi")}</th>
-                    <th>{t("Zbritja")}</th>
-                    <th>{t("Total")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>
-                      {invoice.courseName}
-                      <small>{invoice.groupName}</small>
-                    </td>
-                    <td>1</td>
-                    <td>{money(invoice.subtotal)}</td>
-                    <td>{money(invoice.discount)}</td>
-                    <td>
-                      <strong>{money(invoice.amount)}</strong>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+          )}
+          {notice && (
+            <div className="success" role="status">
+              {tm(notice)}
             </div>
-            <div className="invoice-balance">
-              <span>
-                {t("Total ")}
-                <strong>{money(invoice.amount)}</strong>
-              </span>
-              <span>
-                {t("Paguar ")}
-                <strong>{money(invoice.paidAmount)}</strong>
-              </span>
-              <span>
-                {t("Mbetja ")}
-                <strong>{money(invoice.balance)}</strong>
-              </span>
-            </div>
-            {debts && (
-              <OutstandingMonths
-                invoices={debts}
-                selectedId={id}
-                open={openDebt}
-              />
-            )}
-            {payment && !debts && (
-              <p role="status">{t("Duke kontrolluar muajt e papaguar…")}</p>
-            )}
-            {payment && older && (
-              <p className="error" role="alert">
-                {t(
-                  "Ky nxënës ka muaj të mëparshëm të papaguar. Zgjidhni “Paguaj këtë muaj” te borxhi më i vjetër më sipër.",
-                )}
-              </p>
-            )}
-            {payment &&
-            debts &&
-            !older &&
-            invoice.status !== "VOID" &&
-            Number(invoice.balance) > 0 ? (
-              <PaymentForm
-                key={`${invoice.id}:${invoice.balance}`}
-                invoice={invoice}
-                onBusyChange={setPaymentBusy}
-                close={() => setPayment(false)}
-                saved={() => {
-                  setPayment(false);
-                  setNotice(
-                    t(
-                      "Pagesa u ruajt. Fatura për printim përmban edhe pagesën.",
-                    ),
-                  );
-                  setRevision((v) => v + 1);
-                  saved?.();
-                }}
-              />
-            ) : (
-              <>
-                <h3 className="section-label">{t("Pagesat e kësaj fature")}</h3>
-                {allocations.length ? (
-                  <div className="table-scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t("Data")}</th>
-                          <th>{t("Lloji i pagesës")}</th>
-                          <th>{t("Paguar në")}</th>
-                          <th>{t("Shuma")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {allocations.map((a) => (
-                          <tr key={a.id}>
-                            <td>{date(a.payment.paidAt)}</td>
-                            <td>
-                              {a.payment.method === "CASH"
-                                ? t("Të gatshme (Cash)")
-                                : t("Bankë")}
-                            </td>
-                            <td>
-                              {a.payment.method === "CASH"
-                                ? t("Arka zyre")
-                                : t("Bankë")}
-                            </td>
-                            <td>{money(a.amount)}</td>
+          )}
+          {!invoice ? (
+            <p>{t("Duke ngarkuar faturën…")}</p>
+          ) : (
+            <>
+              <dl className="invoice-facts">
+                <div>
+                  <dt>{t("Nxënësi")}</dt>
+                  <dd>
+                    <StudentLink id={invoice.studentId}>
+                      {invoice.studentName}
+                    </StudentLink>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("Data e faturës")}</dt>
+                  <dd>{date(invoice.issuedAt)}</dd>
+                </div>
+                <div>
+                  <dt>{t("Muaji")}</dt>
+                  <dd>{invoice.period}</dd>
+                </div>
+                <div>
+                  <dt>{t("Afati i pagesës")}</dt>
+                  <dd>
+                    {date(invoice.dueDate)}{" "}
+                    <PaymentDeadline invoice={invoice} day={day} />
+                    {invoice.canUpdateDeadline &&
+                      invoice.registrationDueDate !==
+                        String(invoice.dueDate).slice(0, 10) && (
+                        <button
+                          className="text-button deadline-correction"
+                          disabled={correcting}
+                          onClick={correctDeadline}
+                        >
+                          {correcting
+                            ? t("Duke përditësuar…")
+                            : t("Vendos afatin sipas regjistrimit: {0}", [
+                                date(invoice.registrationDueDate),
+                              ])}
+                        </button>
+                      )}
+                  </dd>
+                </div>
+              </dl>
+              <div className="table-scroll invoice-lines">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t("Përshkrimi")}</th>
+                      <th>{t("Sasia")}</th>
+                      <th>{t("Çmimi")}</th>
+                      <th>{t("Zbritja")}</th>
+                      <th>{t("Total")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        {invoice.courseName}
+                        <small>{invoice.groupName}</small>
+                      </td>
+                      <td>1</td>
+                      <td>{money(invoice.subtotal)}</td>
+                      <td>{money(invoice.discount)}</td>
+                      <td>
+                        <strong>{money(invoice.amount)}</strong>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div className="invoice-balance">
+                <span>
+                  {t("Total ")}
+                  <strong>{money(invoice.amount)}</strong>
+                </span>
+                <span>
+                  {t("Paguar ")}
+                  <strong>{money(invoice.paidAmount)}</strong>
+                </span>
+                <span>
+                  {t("Mbetja ")}
+                  <strong>{money(invoice.balance)}</strong>
+                </span>
+              </div>
+              {debts && (
+                <OutstandingMonths
+                  invoices={debts}
+                  selectedId={id}
+                  open={openDebt}
+                  focusPayment={Boolean(payment && older)}
+                />
+              )}
+              {payment && !debts && (
+                <p role="status">{t("Duke kontrolluar muajt e papaguar…")}</p>
+              )}
+              {payment && older && (
+                <p className="error" role="alert">
+                  {t(
+                    "Ky nxënës ka muaj të mëparshëm të papaguar. Zgjidhni “Paguaj këtë muaj” te borxhi më i vjetër më sipër.",
+                  )}
+                </p>
+              )}
+              {canPay ? (
+                <PaymentForm
+                  key={`${invoice.id}:${invoice.balance}`}
+                  invoice={invoice}
+                  formId={paymentFormId}
+                  onBusyChange={setPaymentBusy}
+                  saved={() => {
+                    setPayment(false);
+                    setNotice(
+                      t(
+                        "Pagesa u ruajt. Fatura për printim përmban edhe pagesën.",
+                      ),
+                    );
+                    setRevision((v) => v + 1);
+                    saved?.();
+                  }}
+                />
+              ) : (
+                <>
+                  <h3 className="section-label">
+                    {t("Pagesat e kësaj fature")}
+                  </h3>
+                  {allocations.length ? (
+                    <div className="table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>{t("Data")}</th>
+                            <th>{t("Lloji i pagesës")}</th>
+                            <th>{t("Paguar në")}</th>
+                            <th>{t("Shuma")}</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p className="invoice-empty">
-                    {t("Ende nuk është regjistruar pagesë.")}
-                  </p>
-                )}
-              </>
-            )}
-            <div className="modal-actions">
-              <button
-                className="secondary"
-                disabled={correcting || paymentBusy}
-                onClick={close}
-              >
-                {t("Mbyll")}
-              </button>
-            </div>
-          </>
-        )}
+                        </thead>
+                        <tbody>
+                          {allocations.map((a) => (
+                            <tr key={a.id}>
+                              <td>{date(a.payment.paidAt)}</td>
+                              <td>
+                                {a.payment.method === "CASH"
+                                  ? t("Të gatshme (Cash)")
+                                  : t("Bankë")}
+                              </td>
+                              <td>
+                                {a.payment.method === "CASH"
+                                  ? t("Arka zyre")
+                                  : t("Bankë")}
+                              </td>
+                              <td>{money(a.amount)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="invoice-empty">
+                      {t("Ende nuk është regjistruar pagesë.")}
+                    </p>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+        <div className="modal-actions invoice-dialog-actions">
+          <button
+            type="button"
+            className="secondary"
+            disabled={correcting || paymentBusy}
+            onClick={canPay ? () => setPayment(false) : close}
+          >
+            {canPay ? t("Anulo") : t("Mbyll")}
+          </button>
+          {canPay && (
+            <button
+              type="submit"
+              form={paymentFormId}
+              className="primary"
+              disabled={paymentBusy}
+            >
+              {paymentBusy ? t("Duke konfirmuar…") : t("Konfirmo pagesën")}
+            </button>
+          )}
+        </div>
       </section>
     </div>
   );

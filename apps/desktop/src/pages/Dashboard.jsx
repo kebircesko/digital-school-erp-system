@@ -73,7 +73,7 @@ export default function DashboardPage({
         <div className="empty">{t("Duke ngarkuar statistikat…")}</div>
       ) : (
         <>
-          <div className="stats">
+          <div className="stats dashboard-stats">
             <Stat
               label={t("Nxënës gjithsej")}
               onClick={() => navigate("students")}
@@ -104,29 +104,6 @@ export default function DashboardPage({
               icon={<UserMinus />}
               text={t("Regjistrime me status joaktiv")}
             />
-          </div>
-
-          {user.role === "ADMIN" && (
-            <AdminTasks compact openAll={() => navigate("tasks")} />
-          )}
-          {user.role !== "INSTRUCTOR" && (
-            <div className="button-row admin-shortcuts">
-              <button
-                className="secondary"
-                onClick={() => navigate("data-quality")}
-              >
-                {t("Kontrolli i të dhënave")}
-              </button>
-              <button
-                className="secondary"
-                onClick={() => navigate("cash-close")}
-              >
-                {t("Mbyllja ditore e arkës")}
-              </button>
-            </div>
-          )}
-
-          <div className="stats">
             <Stat
               label={t("Kurset")}
               onClick={() => navigate("courses")}
@@ -157,12 +134,6 @@ export default function DashboardPage({
           </div>
           {data.financial && (
             <>
-              {data.financial.reminders && (
-                <PaymentReminders
-                  reminders={data.financial.reminders}
-                  refresh={load}
-                />
-              )}
               <section className="finance-summary">
                 {[
                   [t("Arkëtimet sot"), data.financial.daily, "day"],
@@ -212,6 +183,12 @@ export default function DashboardPage({
                   ))}
                 </div>
               </section>
+              {data.financial.reminders && (
+                <PaymentReminders
+                  reminders={data.financial.reminders}
+                  refresh={load}
+                />
+              )}
             </>
           )}
           <div className="dashboard-grid">
@@ -295,6 +272,26 @@ export default function DashboardPage({
               </div>
             </section>
           </div>
+          {user.role === "ADMIN" && (
+            <AdminTasks compact openAll={() => navigate("tasks")} />
+          )}
+          {user.role !== "INSTRUCTOR" && (
+            <div className="button-row admin-shortcuts">
+              <button
+                className="secondary"
+                onClick={() => navigate("data-quality")}
+              >
+                {t("Kontrolli i të dhënave")}
+              </button>
+              <button
+                className="secondary"
+                onClick={() => navigate("cash-close")}
+              >
+                {t("Mbyllja ditore e arkës")}
+              </button>
+            </div>
+          )}
+
           <section className="welcome-strip">
             <div className="strip-icon">
               <GraduationCap size={30} />

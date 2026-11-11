@@ -20,7 +20,6 @@ export default function PaymentReminders({ reminders, refresh }) {
   useEffect(() => {
     if (!sort) return;
     const controller = new AbortController();
-    setSorted(null);
     setError("");
     api(`/dashboard/payment-reminders?sort=${sort.key}:${sort.direction}`, {
       signal: controller.signal,
@@ -83,11 +82,7 @@ export default function PaymentReminders({ reminders, refresh }) {
           {error}
         </p>
       )}
-      {sort && !sorted && !error ? (
-        <p className="empty" role="status">
-          {t("Duke ngarkuar…")}
-        </p>
-      ) : group.items.length ? (
+      {group.items.length ? (
         <div className="table-scroll">
           <table>
             <thead>

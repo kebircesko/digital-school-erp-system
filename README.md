@@ -330,3 +330,14 @@ Per pc tjeter Lidhja është aktive dhe u verifikua: Në laptopin tjetër:
 3. Kliko Ruaj adresën, pastaj kyçu me emailin dhe fjalëkalimin ekzistues.
    Kompjuteri yt dhe serveri duhet të qëndrojnë ndezur. Adresa është e
    përkohshme dhe ndryshon kur tuneli riniset.
+
+Edhe kjo pjesa bon:
+lidhja nga PC me Wi-Fi tjetër është përgatitur, por lidhja e përkohshme aktualisht nuk është aktive.
+
+Për ta provuar:
+1. Në PC kryesor mbaje serverin aktiv.
+2. Hape një terminal në projekt dhe ekzekuto:
+node scripts/remote-preview.mjs start
+3. Komanda ta jep një adresë HTTPS.
+4. Në PC tjetër instalo aplikacionin, hape Konfigurimi i serverit, vendose atë adresë dhe kliko Ruaj adresën.
+5. Kyçu me llogarinë ekzistuese.

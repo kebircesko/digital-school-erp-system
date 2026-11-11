@@ -276,6 +276,7 @@ export default function BillingReview({ user, initialPeriod }) {
     [notice, setNotice] = useState(""),
     [candidate, setCandidate] = useState(null),
     [invoice, setInvoice] = useState(null);
+  const previousSort = useRef(sort);
   useEffect(() => {
     const timer = setTimeout(() => {
       setQuery(search.trim());
@@ -306,7 +307,9 @@ export default function BillingReview({ user, initialPeriod }) {
   useEffect(() => {
     if (batchActive.current) return;
     const controller = new AbortController();
-    setData(null);
+    const sorting = previousSort.current !== sort;
+    previousSort.current = sort;
+    if (!sorting) setData(null);
     setError("");
     api(
       `/invoice-review/pending?${new URLSearchParams({

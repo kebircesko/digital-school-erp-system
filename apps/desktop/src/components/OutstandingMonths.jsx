@@ -1,12 +1,22 @@
 import { t } from "../services/i18n.js";
 import { monthLabel } from "../services/format";
-export default function OutstandingMonths({ invoices, selectedId, open }) {
-  if (!invoices.length) return null;
+import { usePaymentFocus } from "../hooks/usePaymentFocus";
+export default function OutstandingMonths({
+  invoices,
+  selectedId,
+  open,
+  focusPayment = false,
+}) {
   const rows = [...invoices].sort(
     (a, b) =>
       a.period.localeCompare(b.period) || a.number.localeCompare(b.number),
   );
-  const oldest = rows[0].period;
+  const oldest = rows[0]?.period;
+  const payable = rows.find(
+    (row) => row.period === oldest && row.id !== selectedId,
+  );
+  const paymentRef = usePaymentFocus(focusPayment ? payable?.id : null);
+  if (!rows.length) return null;
   return (
     <section className="outstanding-months" aria-label={t("Muajt e papaguar")}>
       <h3>{t("Muajt e papaguar")}</h3>
@@ -31,6 +41,7 @@ export default function OutstandingMonths({ invoices, selectedId, open }) {
           </span>
           {open && (
             <button
+              ref={focusPayment && row.id === payable?.id ? paymentRef : null}
               type="button"
               className="secondary"
               disabled={row.period !== oldest || row.id === selectedId}
