@@ -65,6 +65,7 @@ function createWindow() {
   else win.loadURL("app://erp/index.html");
 }
 app.whenReady().then(() => {
+  require("./updater.cjs").setupUpdater({ app, ipcMain, BrowserWindow });
   ipcMain.handle("save-file", async (event, data, name, language) => {
     const t = (source) => translate(source, [], language);
     const origin = event.senderFrame?.url;

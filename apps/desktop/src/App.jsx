@@ -2,6 +2,8 @@ import { t, tm } from "./services/i18n.js";
 import LanguageSelector, { useLanguage } from "./components/LanguageSelector";
 import PdfWorkspace from "./components/PdfWorkspace";
 import QuickAccess from "./components/QuickAccess";
+import Chatbot from "./components/Chatbot";
+import DesktopUpdates from "./components/DesktopUpdates";
 import ResourcePage from "./pages/ResourcePage";
 import InvoiceWorkspace from "./pages/InvoiceWorkspace";
 import Reports from "./pages/Reports";
@@ -276,6 +278,7 @@ export default function App() {
   return (
     <PdfWorkspace>
       <StudentWorkspace user={user}>
+        {user.role !== "INSTRUCTOR" && <Chatbot key={user.id} />}
         <div className="app-shell">
           <aside className="sidebar">
             <Brand />
@@ -386,6 +389,7 @@ export default function App() {
                 </strong>
               </div>
               <div className="header-tools">
+                <DesktopUpdates />
                 <LanguageSelector />
                 {user.role !== "INSTRUCTOR" &&
                   paymentReminders &&

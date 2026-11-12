@@ -402,7 +402,7 @@ export default function ResourcePage({
           )}
         </div>
         <div className="table-scroll">
-          <table>
+          <table className="resource-table">
             <thead>
               <tr>
                 {config.columns.map((c) => (

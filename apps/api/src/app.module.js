@@ -10,6 +10,7 @@ const invoices_1 = require("./invoices/invoices");
 const { InvoiceReviewController } = require("./invoices/review");
 const { AttendanceController } = require("./attendance/attendance");
 const { AdminToolsController } = require("./admin-tools/admin-tools");
+const { ChatbotController } = require("./chatbot/chatbot");
 const payments_1 = require("./payments/payments");
 const reports_1 = require("./reports/reports");
 const users_1 = require("./users/users");
@@ -51,6 +52,7 @@ exports.AppModule = AppModule = tslib_1.__decorate(
         InvoiceReviewController,
         AttendanceController,
         AdminToolsController,
+        ChatbotController,
         payments_1.PaymentsController,
         reports_1.ReportsController,
         users_1.UsersController,

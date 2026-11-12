@@ -250,7 +250,7 @@ let EnrollmentsController = class EnrollmentsController {
       this.db.enrollment.count({ where }),
       this.db.enrollment.findMany({
         where,
-        orderBy: { startDate: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
         skip: (q.page - 1) * q.limit,
         take: q.limit,
         include: {

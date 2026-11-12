@@ -1,17 +1,18 @@
 {
   "name": "@erp/desktop",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "desktop": "node electron/launch.cjs",
-    "package:linux": "npm run build && electron-builder --linux AppImage",
-    "package:win": "npm run build && electron-builder --win nsis"
+    "package:linux": "npm run build && electron-builder --linux AppImage --x64 --publish never",
+    "package:win": "npm run build && electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "@erp/shared": "0.1.0",
+    "electron-updater": "^6.8.11",
     "lucide-react": "^0.468.0",
     "pdfjs-dist": "^6.4.299",
     "react": "^19.2.0",
@@ -28,6 +29,7 @@
   "build": {
     "appId": "org.shkolladigjitale.prizren.erp",
     "productName": "Shkolla Digjitale ERP",
+    "artifactName": "Shkolla-Digjitale-ERP-${version}-${arch}.${ext}",
     "directories": {
       "output": "release"
     },
@@ -46,7 +48,13 @@
       "target": "nsis",
       "icon": "assets/icon.ico"
     },
-    "executableName": "digital-school-erp"
+    "executableName": "digital-school-erp",
+    "publish": {
+      "provider": "github",
+      "owner": "kebircesko",
+      "repo": "digital-school-erp-system",
+      "releaseType": "draft"
+    }
   },
   "description": "ERP për menaxhimin e Shkollës Digjitale Prizren",
   "author": "Shkolla Digjitale Prizren",

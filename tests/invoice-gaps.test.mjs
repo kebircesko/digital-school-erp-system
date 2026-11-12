@@ -111,6 +111,7 @@ test("student history exposes missing months only to financial roles and preserv
 test("missing-invoice list filters and paginates month rows without inventing invoice amounts", async () => {
   let requested;
   const db = {
+    auditLog: { groupBy: async () => [] },
     student: {
       findMany: async (args) => {
         requested = args;
@@ -172,5 +173,76 @@ test("missing-invoice list filters and paginates month rows without inventing in
   assert.equal(registered.total, 0);
   await assert.rejects(() =>
     gaps.missingInvoiceList(db, { ...query, sort: "amount:desc" }),
+  );
+});
+
+test("newest missing invoices follow student activity before pagination, independently of billing month", async () => {
+  const rows = ["older", "newly-registered", "recently-edited"].map(
+    (id, i) => ({
+      id,
+      firstName: id,
+      lastName: "Student",
+      createdAt: new Date(`2026-01-0${i + 1}`),
+      updatedAt: new Date(`2026-01-0${i + 1}`),
+      enrollments: [
+        {
+          id: `${id}-enrollment`,
+          groupId: "group",
+          ...enrollment(
+            i === 1 ? "2020-01-01" : "2021-01-01",
+            i === 1 ? "2020-01-31" : "2021-01-31",
+          ),
+          createdAt: new Date(i === 1 ? "2026-11-10" : "2026-01-01"),
+          group: { name: "Group" },
+        },
+      ],
+      invoices: [],
+      payments: [],
+      attendance: [],
+      tasks: [],
+    }),
+  );
+  let audits = [];
+  const db = {
+    student: { findMany: async () => rows },
+    auditLog: { groupBy: async () => audits },
+  };
+  const query = { sort: "createdAt:desc", page: 1, limit: 1 };
+  const first = await gaps.missingInvoiceList(db, query);
+  assert.equal(first.items[0].studentId, "newly-registered");
+  assert.equal(first.total, 3);
+  audits = [
+    {
+      entityId: "recently-edited-enrollment",
+      _max: { createdAt: new Date("2026-11-11") },
+    },
+  ];
+  assert.equal(
+    (await gaps.missingInvoiceList(db, query)).items[0].studentId,
+    "recently-edited",
+  );
+  assert.equal(
+    (await gaps.missingInvoiceList(db, { ...query, page: 2 })).items[0]
+      .studentId,
+    "newly-registered",
+  );
+  assert.equal(
+    (await gaps.missingInvoiceList(db, { ...query, sort: "createdAt:asc" }))
+      .items[0].studentId,
+    "older",
+  );
+  rows[0].payments.push({ id: "payment", createdAt: new Date("2026-11-12") });
+  assert.equal(
+    (await gaps.missingInvoiceList(db, query)).items[0].studentId,
+    "older",
+  );
+  assert.equal(
+    (await gaps.missingInvoiceList(db, { ...query, sort: "period:asc" }))
+      .items[0].studentId,
+    "newly-registered",
+  );
+  assert.equal(
+    (await gaps.missingInvoiceList(db, { ...query, groupId: "other" })).total,
+    0,
   );
 });

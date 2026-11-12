@@ -91,28 +91,83 @@ async function missingInvoiceList(db, query) {
       id: true,
       firstName: true,
       lastName: true,
+      createdAt: true,
+      updatedAt: true,
       enrollments: {
-        where: {
-          startDate: { lte: calendarDate(day) },
-          ...(query.courseId ? { courseId: query.courseId } : {}),
-          ...(query.groupId ? { groupId: query.groupId } : {}),
-        },
         select: {
           id: true,
+          createdAt: true,
           courseId: true,
+          groupId: true,
           startDate: true,
           endDate: true,
           course: { select: { name: true } },
           group: { select: { name: true } },
+          invoicePrices: { select: { id: true, updatedAt: true } },
         },
         orderBy: [{ startDate: "asc" }, { id: "asc" }],
       },
-      invoices: { select: { courseId: true, period: true } },
+      invoices: {
+        select: { id: true, courseId: true, period: true, createdAt: true },
+      },
+      payments: { select: { id: true, createdAt: true, reversedAt: true } },
+      attendance: { select: { id: true, updatedAt: true } },
+      tasks: { select: { id: true, createdAt: true, completedAt: true } },
     },
   });
+  const activity = new Map();
+  const owners = new Map();
+  for (const student of students) {
+    const records = [
+      student,
+      ...student.enrollments,
+      ...student.enrollments.flatMap(
+        (enrollment) => enrollment.invoicePrices ?? [],
+      ),
+      ...student.invoices,
+      ...(student.payments ?? []),
+      ...(student.attendance ?? []),
+      ...(student.tasks ?? []),
+    ];
+    let latest = 0;
+    for (const record of records) {
+      if (record.id) owners.set(record.id, student.id);
+      for (const field of [
+        "createdAt",
+        "updatedAt",
+        "reversedAt",
+        "completedAt",
+      ])
+        if (record[field])
+          latest = Math.max(latest, new Date(record[field]).getTime());
+    }
+    activity.set(student.id, latest);
+  }
+  if (owners.size) {
+    const audits = await db.auditLog.groupBy({
+      by: ["entityId"],
+      where: { entityId: { in: [...owners.keys()] } },
+      _max: { createdAt: true },
+    });
+    for (const audit of audits) {
+      const studentId = owners.get(audit.entityId);
+      activity.set(
+        studentId,
+        Math.max(
+          activity.get(studentId),
+          new Date(audit._max.createdAt).getTime(),
+        ),
+      );
+    }
+  }
   const rows = [];
   for (const student of students) {
-    const gaps = invoiceGaps(student.enrollments, student.invoices, day);
+    const enrollments = student.enrollments.filter(
+      (enrollment) =>
+        (!query.courseId || enrollment.courseId === query.courseId) &&
+        (!query.groupId || enrollment.groupId === query.groupId),
+    );
+    const gaps = invoiceGaps(enrollments, student.invoices, day);
     for (const course of gaps.courses) {
       for (const range of course.ranges) {
         const date = calendarDate(`${range.from}-01`);
@@ -124,7 +179,7 @@ async function missingInvoiceList(db, query) {
         ) {
           if (query.period && period !== query.period) continue;
           const { first, last } = periodDates(period);
-          const enrollment = student.enrollments.find(
+          const enrollment = enrollments.find(
             (e) =>
               e.courseId === course.courseId &&
               e.startDate <= last &&
@@ -150,12 +205,15 @@ async function missingInvoiceList(db, query) {
     }
   }
   const [key, direction] = sort.split(":");
-  const field = key === "createdAt" ? "period" : key;
   rows.sort(
     (a, b) =>
-      String(a[field]).localeCompare(String(b[field]), "sq", {
-        numeric: true,
-      }) * (direction === "asc" ? 1 : -1) || a.id.localeCompare(b.id),
+      (key === "createdAt"
+        ? activity.get(a.studentId) - activity.get(b.studentId)
+        : String(a[key]).localeCompare(String(b[key]), "sq", {
+            numeric: true,
+          })) * (direction === "asc" ? 1 : -1) ||
+      (key === "createdAt" ? b.period.localeCompare(a.period) : 0) ||
+      a.id.localeCompare(b.id),
   );
   return {
     ...pagination(

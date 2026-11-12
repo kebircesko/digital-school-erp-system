@@ -7,19 +7,21 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import asar from "@electron/asar";
+import yaml from "js-yaml";
 const root = resolve("apps/desktop"),
   release = join(root, "release");
 const { version } = JSON.parse(
   await readFile(join(root, "package.json"), "utf8"),
 );
-const sha = async (file) => {
-  const hash = createHash("sha256");
+const sha = async (file, algorithm = "sha256") => {
+  const hash = createHash(algorithm);
   for await (const chunk of createReadStream(file)) hash.update(chunk);
   return hash.digest("hex");
 };
 const sourceFiles = [
   "electron/main.cjs",
   "electron/preload.cjs",
+  "electron/updater.cjs",
   "node_modules/@erp/shared/src/translate.cjs",
   "node_modules/@erp/shared/src/translate.mjs",
   "node_modules/@erp/shared/src/en.json",
@@ -44,7 +46,17 @@ for (const platform of ["linux", "win"]) {
   const file = join(release, `${platform}-unpacked/resources/app.asar`);
   const metadata = JSON.parse(asar.extractFile(file, "package.json"));
   assert.equal(metadata.version, version);
+  const feed = yaml.load(
+    await readFile(
+      join(release, `${platform}-unpacked/resources/app-update.yml`),
+      "utf8",
+    ),
+  );
+  assert.equal(feed.provider, "github");
+  assert.equal(feed.owner, "kebircesko");
+  assert.equal(feed.repo, "digital-school-erp-system");
   const entries = asar.listPackage(file);
+  assert.ok(entries.includes("/node_modules/electron-updater/package.json"));
   assert.ok(
     !entries.some((p) =>
       /^\/(?:\.env(?:\.|$)|\.aws\/|\.git\/|\.local\/|apps\/api\/)/.test(p),
@@ -69,7 +81,21 @@ for (const platform of ["linux", "win"]) {
     checkedFiles: sourceFiles.length + clientFiles.length,
   };
 }
-const installer = join(release, `Shkolla Digjitale ERP Setup ${version}.exe`);
+for (const manifestName of ["latest.yml", "latest-linux.yml"]) {
+  const manifest = yaml.load(
+    await readFile(join(release, manifestName), "utf8"),
+  );
+  assert.equal(manifest.version, version);
+  for (const artifact of manifest.files) {
+    const file = join(release, decodeURIComponent(artifact.url));
+    const checksum = await sha(file, "sha512");
+    assert.equal(
+      Buffer.from(checksum, "hex").toString("base64"),
+      artifact.sha512,
+    );
+  }
+}
+const installer = join(release, `Shkolla-Digjitale-ERP-${version}-x64.exe`);
 const temp = await mkdtemp(join(tmpdir(), "erp-installer-verify-"));
 try {
   execFileSync(
@@ -98,8 +124,8 @@ try {
 }
 const artifacts = [];
 for (const name of [
-  `Shkolla Digjitale ERP-${version}.AppImage`,
-  `Shkolla Digjitale ERP Setup ${version}.exe`,
+  `Shkolla-Digjitale-ERP-${version}-x86_64.AppImage`,
+  `Shkolla-Digjitale-ERP-${version}-x64.exe`,
 ]) {
   const file = join(release, name);
   artifacts.push({
