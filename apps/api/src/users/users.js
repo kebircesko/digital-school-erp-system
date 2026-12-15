@@ -187,7 +187,9 @@ let UsersController = class UsersController {
                 lockedUntil: null,
               }
             : {}),
-          ...(resetTwoFactor ? { totpEnabled: false, totpSecret: null } : {}),
+          ...(resetTwoFactor
+            ? { totpEnabled: false, totpSecret: null, totpLastStep: null }
+            : {}),
         },
         select,
       });

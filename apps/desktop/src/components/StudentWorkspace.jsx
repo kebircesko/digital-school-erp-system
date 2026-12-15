@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { StudentWorkspaceContext } from "./StudentLink";
 import StudentHistory from "./StudentHistory";
 import StudentModal from "./StudentModal";
-import { ResourceEditor } from "../pages/ResourcePage";
+import { ResourceEditor } from "./ResourceEditor";
 import { getResources } from "../pages/resources";
 import { useDialog } from "../hooks/useDialog";
 import { api } from "../services/api";

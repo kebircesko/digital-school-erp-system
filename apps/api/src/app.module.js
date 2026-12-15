@@ -35,10 +35,24 @@ exports.AppModule = AppModule = tslib_1.__decorate(
         config_1.ConfigModule.forRoot({ isGlobal: true }),
         throttler_1.ThrottlerModule.forRoot([
           { ttl: 60000, limit: 120 },
+          // 10 tentime në minutë për çdo email nga e njëjta IP: stafi i shkollës
+          // pas një IP-je të përbashkët nuk bllokon njëri-tjetrin.
           {
             name: "login",
             ttl: 60000,
             limit: 10,
+            skipIf: (ctx) => ctx.getHandler().name !== "login",
+            getTracker: (req) =>
+              `${req.ip}|${String(req.body?.email ?? "")
+                .trim()
+                .toLowerCase()
+                .slice(0, 254)}`,
+          },
+          // Kufi i përgjithshëm për IP kundër provave me shumë email-e.
+          {
+            name: "login-ip",
+            ttl: 60000,
+            limit: 60,
             skipIf: (ctx) => ctx.getHandler().name !== "login",
           },
         ]),

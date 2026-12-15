@@ -29,7 +29,11 @@ import {
   GraduationCap,
   CalendarClock,
   KeyRound,
+  ChevronDown,
+  Search,
+  Menu,
 } from "lucide-react";
+import CommandPalette from "./components/CommandPalette";
 import Login from "./pages/Login";
 import DashboardPage from "./pages/Dashboard";
 import StudentsPage from "./pages/Students";
@@ -49,12 +53,94 @@ const roleLabel = {
     return t("Instruktor");
   },
 };
+const RESOURCE_PAGES = ["courses", "groups", "enrollments", "users"];
+const PAGES = {
+  dashboard: ({ user, navigate, route }) => (
+    <DashboardPage
+      user={user}
+      openStudents={() => navigate("students")}
+      navigate={navigate}
+      focusPayments={route.focusPayments}
+    />
+  ),
+  students: ({ user, route, routes }) => (
+    <StudentsPage
+      key={routes.length}
+      user={user}
+      initialStatus={route.status}
+      initialFilter={route.filter}
+      initialSearch={route.search}
+      initialCreate={route.create}
+    />
+  ),
+  tasks: ({ user }) => (user.role === "ADMIN" ? <AdminTasks /> : undefined),
+  "data-quality": ({ user, navigate }) =>
+    user.role !== "INSTRUCTOR" ? (
+      <DataQuality navigate={navigate} />
+    ) : undefined,
+  "cash-close": ({ user }) =>
+    user.role !== "INSTRUCTOR" ? <CashClose /> : undefined,
+  grades: ({ user }) => <Grades user={user} />,
+  schedule: () => <Schedule />,
+  invoices: ({ user, route, routes }) => (
+    <InvoiceWorkspace
+      key={routes.length}
+      user={user}
+      initialView={route.view ?? "list"}
+      initialPeriod={route.period}
+      initialSearch={route.search}
+    />
+  ),
+};
+function renderPage({ page, route, routes, user, navigate }) {
+  if (RESOURCE_PAGES.includes(page))
+    return (
+      <ResourcePage
+        key={`${page}:${routes.length}`}
+        kind={page}
+        user={user}
+        navigate={navigate}
+        context={route.context}
+        initialStatus={route.status}
+      />
+    );
+  if (page === "debts" || page === "financial")
+    return (
+      <Reports
+        key={`${page}:${routes.length}`}
+        kind={page}
+        initialPreset={route.preset}
+      />
+    );
+  const element = Object.hasOwn(PAGES, page)
+    ? PAGES[page]({ page, route, routes, user, navigate })
+    : undefined;
+  return element === undefined ? <Admin key={page} kind={page} /> : element;
+}
+
 export default function App() {
   useLanguage();
   const [checkingSession, setCheckingSession] = useState(hasSession),
     [sessionError, setSessionError] = useState(""),
     [sessionAttempt, setSessionAttempt] = useState(0);
   const [account, setAccount] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("nav-collapsed")) ?? [];
+    } catch {
+      return [];
+    }
+  });
+  function toggleSection(id) {
+    setCollapsed((previous) => {
+      const next = previous.includes(id)
+        ? previous.filter((value) => value !== id)
+        : [...previous, id];
+      localStorage.setItem("nav-collapsed", JSON.stringify(next));
+      return next;
+    });
+  }
   const [user, setUser] = useState(null),
     [routes, setRoutes] = useState([
       {
@@ -149,6 +235,7 @@ export default function App() {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [route]);
   function navigate(nextPage, options = {}) {
+    setMenuOpen(false);
     setRoutes((previous) => [
       ...previous,
       {
@@ -168,6 +255,8 @@ export default function App() {
       await api("/auth/logout", {
         method: "POST",
       });
+      localStorage.removeItem("student-draft");
+      sessionStorage.clear();
       setToken(null);
       setUser(null);
     } catch (e) {
@@ -292,100 +381,87 @@ export default function App() {
         ]
       : []),
   ];
+  const instructor = user.role === "INSTRUCTOR";
+  const navSections = [
+    {
+      id: "daily",
+      label: t("Puna e përditshme"),
+      ids: instructor
+        ? ["dashboard", "students", "schedule", "grades"]
+        : ["dashboard", "students", "invoices"],
+    },
+    {
+      id: "teaching",
+      label: t("Mësimi"),
+      ids: instructor
+        ? ["courses", "groups", "enrollments"]
+        : ["courses", "groups", "enrollments", "schedule", "grades"],
+    },
+    {
+      id: "finance",
+      label: t("Financat"),
+      ids: ["debts", "financial", "cash-close", "data-quality"],
+    },
+    {
+      id: "admin",
+      label: t("Administrimi"),
+      ids: ["users", "audit", "backups", "tasks"],
+    },
+  ];
+  const currentSection = navSections.find((section) =>
+    section.ids.includes(page),
+  );
   return (
     <PdfWorkspace>
       <StudentWorkspace user={user}>
         {user.role !== "INSTRUCTOR" && <Chatbot key={user.id} />}
+        <CommandPalette
+          user={user}
+          navigation={navigation}
+          navigate={navigate}
+        />
         <div className="app-shell">
-          <aside className="sidebar">
+          <aside className={`sidebar${menuOpen ? " menu-open" : ""}`}>
             <Brand />
             <div className="workspace">{t("HAPËSIRA E SHKOLLËS")}</div>
             <nav>
-              {(() => {
-                const daily =
-                  user.role === "INSTRUCTOR"
-                    ? [
-                        "dashboard",
-                        "students",
-                        "courses",
-                        "groups",
-                        "enrollments",
-                        "schedule",
-                        "grades",
-                      ]
-                    : ["dashboard", "students", "invoices", "financial"];
-                const button = (item) => (
-                  <button
-                    key={item.id}
-                    className={page === item.id ? "selected" : ""}
-                    onClick={() => {
-                      navigate(item.id);
-                    }}
-                  >
-                    <item.icon size={20} />
-                    {item.label}
-                  </button>
+              {navSections.map((section) => {
+                const items = navigation.filter((item) =>
+                  section.ids.includes(item.id),
                 );
+                if (!items.length) return null;
+                const current = section.ids.includes(page);
+                const open = current || !collapsed.includes(section.id);
                 return (
-                  <>
-                    {navigation
-                      .filter((item) => daily.includes(item.id))
-                      .map(button)}
-                    {user.role !== "INSTRUCTOR" && (
-                      <details
-                        className="nav-group"
-                        open={
-                          [
-                            "courses",
-                            "groups",
-                            "enrollments",
-                            "schedule",
-                            "grades",
-                            "debts",
-                            "data-quality",
-                            "cash-close",
-                          ].includes(page) || undefined
-                        }
-                      >
-                        <summary>{t("Organizimi")}</summary>
-                        {navigation
-                          .filter((item) =>
-                            [
-                              "courses",
-                              "groups",
-                              "enrollments",
-                              "schedule",
-                              "grades",
-                              "debts",
-                              "data-quality",
-                              "cash-close",
-                            ].includes(item.id),
-                          )
-                          .map(button)}
-                      </details>
-                    )}
-                    {user.role === "ADMIN" && (
-                      <details
-                        className="nav-group"
-                        open={
-                          ["users", "audit", "backups", "tasks"].includes(
-                            page,
-                          ) || undefined
-                        }
-                      >
-                        <summary>{t("Administrimi")}</summary>
-                        {navigation
-                          .filter((item) =>
-                            ["users", "audit", "backups", "tasks"].includes(
-                              item.id,
-                            ),
-                          )
-                          .map(button)}
-                      </details>
-                    )}
-                  </>
+                  <div
+                    key={section.id}
+                    className={`nav-section${open ? " open" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className="nav-section-title"
+                      aria-expanded={open}
+                      disabled={current}
+                      onClick={() => toggleSection(section.id)}
+                    >
+                      {section.label}
+                      <ChevronDown size={14} aria-hidden="true" />
+                    </button>
+                    {open &&
+                      items.map((item) => (
+                        <button
+                          key={item.id}
+                          className={page === item.id ? "selected" : ""}
+                          aria-current={page === item.id ? "page" : undefined}
+                          onClick={() => navigate(item.id)}
+                        >
+                          <item.icon size={20} />
+                          {item.label}
+                        </button>
+                      ))}
+                  </div>
                 );
-              })()}
+              })}
             </nav>
             <div className="profile">
               <div className="avatar">{user.name.slice(0, 1)}</div>
@@ -405,13 +481,29 @@ export default function App() {
               </button>
             </div>
           </aside>
+          {menuOpen && (
+            <div
+              className="menu-backdrop"
+              aria-hidden="true"
+              onClick={() => setMenuOpen(false)}
+            />
+          )}
           <div className="main-area">
             <header>
+              <button
+                type="button"
+                className="icon-button menu-toggle"
+                aria-label={t("Menyja")}
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen(!menuOpen)}
+              >
+                <Menu size={20} />
+              </button>
               <div>
                 <span className="breadcrumb">
-                  {t("Shkolla Digjitale ")}
+                  {t("Shkolla Digjitale")}
                   <span>/</span>
-                  {t(" Prizren ")}
+                  {currentSection?.label}
                   <span>/</span>
                 </span>
                 <strong>
@@ -419,6 +511,17 @@ export default function App() {
                 </strong>
               </div>
               <div className="header-tools">
+                <button
+                  type="button"
+                  className="palette-trigger"
+                  onClick={() =>
+                    window.dispatchEvent(new Event("open-command-palette"))
+                  }
+                >
+                  <Search size={16} aria-hidden="true" />
+                  <span className="label-text">{t("Kërko kudo…")}</span>
+                  <kbd>Ctrl K</kbd>
+                </button>
                 <DesktopUpdates />
                 <LanguageSelector />
                 {user.role !== "INSTRUCTOR" &&
@@ -449,10 +552,10 @@ export default function App() {
                       )}
                     >
                       <Bell size={18} />
-                      {t("Pagesat (")}
-                      {paymentReminders.upcoming.total +
-                        paymentReminders.overdue.total}
-                      )
+                      {t("Pagesat ({0})", [
+                        paymentReminders.upcoming.total +
+                          paymentReminders.overdue.total,
+                      ])}
                     </button>
                   )}
                 {user.role !== "INSTRUCTOR" && reminders && (
@@ -500,21 +603,7 @@ export default function App() {
                 <ArrowLeft size={16} />
                 {t("Kthehu")}
               </button>
-              <QuickAccess
-                user={user}
-                navigate={navigate}
-                showSearch={
-                  ![
-                    "students",
-                    "courses",
-                    "groups",
-                    "enrollments",
-                    "users",
-                    "invoices",
-                    "audit",
-                  ].includes(page)
-                }
-              />
+              <QuickAccess user={user} navigate={navigate} showSearch={false} />
             </div>
             <main>
               {message && (
@@ -523,58 +612,7 @@ export default function App() {
                   <button onClick={() => setMessage("")}>×</button>
                 </div>
               )}
-              {page === "dashboard" ? (
-                <DashboardPage
-                  user={user}
-                  openStudents={() => navigate("students")}
-                  navigate={navigate}
-                  focusPayments={route.focusPayments}
-                />
-              ) : page === "students" ? (
-                <StudentsPage
-                  key={routes.length}
-                  user={user}
-                  initialStatus={route.status}
-                  initialFilter={route.filter}
-                  initialSearch={route.search}
-                />
-              ) : ["courses", "groups", "enrollments", "users"].includes(
-                  page,
-                ) ? (
-                <ResourcePage
-                  key={`${page}:${routes.length}`}
-                  kind={page}
-                  user={user}
-                  navigate={navigate}
-                  context={route.context}
-                  initialStatus={route.status}
-                />
-              ) : page === "tasks" && user.role === "ADMIN" ? (
-                <AdminTasks />
-              ) : page === "data-quality" && user.role !== "INSTRUCTOR" ? (
-                <DataQuality navigate={navigate} />
-              ) : page === "cash-close" && user.role !== "INSTRUCTOR" ? (
-                <CashClose />
-              ) : page === "grades" ? (
-                <Grades user={user} />
-              ) : page === "schedule" ? (
-                <Schedule />
-              ) : page === "invoices" ? (
-                <InvoiceWorkspace
-                  key={routes.length}
-                  user={user}
-                  initialView={route.view ?? "list"}
-                  initialPeriod={route.period}
-                />
-              ) : page === "debts" || page === "financial" ? (
-                <Reports
-                  key={`${page}:${routes.length}`}
-                  kind={page}
-                  initialPreset={route.preset}
-                />
-              ) : (
-                <Admin key={page} kind={page} />
-              )}
+              {renderPage({ page, route, routes, user, navigate })}
             </main>
             <footer>
               {t("Shkolla Digjitale Prizren")}{" "}

@@ -18,6 +18,15 @@ const empty = {
   notes: "",
   status: "ACTIVE",
 };
+const DRAFT_KEY = "student-draft";
+function readDraft() {
+  try {
+    const value = JSON.parse(localStorage.getItem(DRAFT_KEY));
+    return value && typeof value === "object" ? { ...empty, ...value } : null;
+  } catch {
+    return null;
+  }
+}
 export default function StudentModal({
   student,
   close,
@@ -41,9 +50,10 @@ export default function StudentModal({
     offer: "",
     issueInvoice: false,
   });
+  const [draft] = useState(() => (student === "new" ? readDraft() : null));
   const [form, setForm] = useState(
       student === "new"
-        ? empty
+        ? (draft ?? empty)
         : {
             firstName: student.firstName,
             lastName: student.lastName,
@@ -63,6 +73,17 @@ export default function StudentModal({
     setAllowDuplicate(false);
   }, [form.firstName, form.lastName, form.birthDate]);
   useDialog(close, busy, !registration);
+  useEffect(() => {
+    if (student !== "new") return;
+    const timer = setTimeout(() => {
+      const filled = Object.entries(form).some(
+        ([key, value]) => value && value !== empty[key],
+      );
+      if (filled) localStorage.setItem(DRAFT_KEY, JSON.stringify(form));
+      else localStorage.removeItem(DRAFT_KEY);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [form, student]);
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -110,6 +131,7 @@ export default function StudentModal({
           }),
         },
       );
+      if (student === "new") localStorage.removeItem(DRAFT_KEY);
       window.dispatchEvent(new Event("student-updated"));
       if (onboard) window.dispatchEvent(new Event("billing-updated"));
       if (onboard && result.invoice) setRegistration(result);
@@ -187,11 +209,47 @@ export default function StudentModal({
         </div>
         <form onSubmit={submit}>
           <div className="student-form-body">
-            {student === "new" && withGroup && (
-              <p className="workflow-steps" role="status">
-                {t("Nxënësi → Grupi dhe çmimi → Konfirmimi")} ·{" "}
-                {step === "details" ? "1/3" : step === "group" ? "2/3" : "3/3"}
+            {draft && step === "details" && (
+              <p className="draft-note" role="status">
+                {t("U rikthye drafti i paruajtur.")}
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    localStorage.removeItem(DRAFT_KEY);
+                    setForm(empty);
+                  }}
+                >
+                  {t("Fillo nga e para")}
+                </button>
               </p>
+            )}
+            {student === "new" && withGroup && (
+              <ol className="stepper" aria-label={t("Hapat e regjistrimit")}>
+                {[
+                  ["details", t("Nxënësi")],
+                  ["group", t("Grupi dhe çmimi")],
+                  ["review", t("Konfirmimi")],
+                ].map(([id, label], index, all) => {
+                  const current = all.findIndex(([key]) => key === step);
+                  return (
+                    <li
+                      key={id}
+                      className={
+                        index < current
+                          ? "done"
+                          : index === current
+                            ? "current"
+                            : ""
+                      }
+                      aria-current={index === current ? "step" : undefined}
+                    >
+                      <span>{index + 1}</span>
+                      {label}
+                    </li>
+                  );
+                })}
+              </ol>
             )}
             {step === "details" && (
               <div className="form-grid">

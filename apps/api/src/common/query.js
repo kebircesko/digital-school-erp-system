@@ -1,4 +1,5 @@
 "use strict";
+// @ts-check
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ListQuery = void 0;
 exports.pagination = pagination;

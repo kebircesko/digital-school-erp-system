@@ -13,6 +13,10 @@ import PaymentDeadline, { useSchoolDay } from "../components/PaymentDeadline";
 import { date, euro, monthLabel } from "../services/format";
 import { InvoiceDialog, NewInvoiceDialog } from "../components/InvoiceDialog";
 import { PaymentEditor } from "../components/PaymentEditor";
+import {
+  rememberedFilters,
+  useRememberFilters,
+} from "../hooks/useRememberedFilters";
 const labelStatus = {
   get UNPAID() {
     return t("Papaguar");
@@ -28,15 +32,18 @@ const labelStatus = {
   },
 };
 const money = euro;
-export default function Finance({ kind, user, openReview }) {
+export default function Finance({ kind, user, openReview, initialSearch }) {
   const updates = useSchoolUpdates();
   const day = useSchoolDay();
+  const [saved] = useState(() => rememberedFilters(kind, !initialSearch));
   const [data, setData] = useState(null),
     [page, setPage] = useState(1),
-    [search, setSearch] = useState(""),
-    [period, setPeriod] = useState(""),
-    [status, setStatus] = useState(""),
-    [sort, setSort] = useState({ key: "createdAt", direction: "desc" }),
+    [search, setSearch] = useState(saved.search ?? initialSearch ?? ""),
+    [period, setPeriod] = useState(saved.period ?? ""),
+    [status, setStatus] = useState(saved.status ?? ""),
+    [sort, setSort] = useState(
+      saved.sort ?? { key: "createdAt", direction: "desc" },
+    ),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [revision, setRevision] = useState(0),
@@ -46,6 +53,7 @@ export default function Finance({ kind, user, openReview }) {
     [busy, setBusy] = useState(false),
     [action, setAction] = useState(null),
     [reason, setReason] = useState("");
+  useRememberFilters(kind, { search, period, status, sort });
   const missingMode = kind === "invoices" && status === "MISSING";
   const previousSort = useRef(sort);
   useDialog(() => setAction(null), busy, Boolean(action));
@@ -423,7 +431,7 @@ export default function Finance({ kind, user, openReview }) {
                           )}
                           <button
                             title={t("PDF / Printo")}
-                            aria-label={t("Printo faturën ") + r.number}
+                            aria-label={t("Printo faturën {0}", [r.number])}
                             onClick={() => doc(r.id, r.number)}
                           >
                             <FileText size={17} />
@@ -452,7 +460,20 @@ export default function Finance({ kind, user, openReview }) {
         </div>
         {data && !data.items.length && (
           <div className="empty">
-            {t("Nuk ka regjistrime për këto filtra.")}
+            <p>{t("Nuk ka regjistrime për këto filtra.")}</p>
+            {(search || period || status) && (
+              <button
+                className="secondary"
+                onClick={() => {
+                  setSearch("");
+                  setPeriod("");
+                  setStatus("");
+                  setPage(1);
+                }}
+              >
+                {t("Pastro kërkimin dhe filtrat")}
+              </button>
+            )}
           </div>
         )}
         {missingMode && data && (
@@ -500,9 +521,7 @@ export default function Finance({ kind, user, openReview }) {
         )}
         <div className="pagination">
           <span>
-            {data?.total ?? 0}
-            {t(" regjistrime · Faqja ")}
-            {page}
+            {t("{0} regjistrime · Faqja {1}", [data?.total ?? 0, page])}
           </span>
           <div>
             <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
@@ -573,10 +592,7 @@ export default function Finance({ kind, user, openReview }) {
       {action && (
         <div className="modal-backdrop">
           <section className="modal small" role="dialog" aria-modal="true">
-            <h2>
-              {t("Anulo ")}
-              {action.number}
-            </h2>
+            <h2>{t("Anulo {0}", [action.number])}</h2>
             <p>
               {kind === "payments"
                 ? t("Shuma do të hiqet nga faturat; pagesa ruhet në historik.")

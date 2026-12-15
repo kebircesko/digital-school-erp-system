@@ -42,9 +42,10 @@ export default function DateInput({
   useEffect(() => {
     setText(displayInputDate(value));
   }, [value]);
+  const validity = invalid(text);
   useEffect(() => {
-    input.current?.setCustomValidity(invalid(text));
-  }, [text, min, max]);
+    input.current?.setCustomValidity(validity);
+  }, [validity]);
   useEffect(() => {
     if (!open) return;
     const outside = (event) => {

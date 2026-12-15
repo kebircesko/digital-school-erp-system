@@ -15,6 +15,7 @@ import Badge from "../components/Badge";
 import StudentLink from "../components/StudentLink";
 import PaymentReminders from "../components/PaymentReminders";
 import AdminTasks from "../components/AdminTasks";
+import TodayPanel, { WelcomeGuide } from "../components/TodayPanel";
 export default function DashboardPage({
   user,
   openStudents,
@@ -23,12 +24,13 @@ export default function DashboardPage({
 }) {
   const [data, setData] = useState(null),
     [error, setError] = useState("");
+  const loaded = Boolean(data);
   useEffect(() => {
-    if (focusPayments && data)
+    if (focusPayments && loaded)
       document.getElementById("payment-reminders")?.scrollIntoView({
         behavior: "smooth",
       });
-  }, [focusPayments, Boolean(data)]);
+  }, [focusPayments, loaded]);
   function load() {
     setError("");
     api("/dashboard")
@@ -53,10 +55,7 @@ export default function DashboardPage({
       <div className="page-heading">
         <div>
           <span className="eyebrow">{t("PAMJA E PËRGJITHSHME")}</span>
-          <h1>
-            {t("Mirë se erdhe, ")}
-            {user.name.split(" ")[0]}.
-          </h1>
+          <h1>{t("Mirë se erdhe, {0}.", [user.name.split(" ")[0]])}</h1>
           <p>
             {t("Gjithçka që duhet të dini për nxënësit tuaj, në një vend.")}
           </p>
@@ -66,6 +65,8 @@ export default function DashboardPage({
           {t("Rifresko")}
         </button>
       </div>
+      <WelcomeGuide user={user} />
+      <TodayPanel user={user} data={data} navigate={navigate} />
       {error ? (
         <div className="error" role="alert">
           {tm(error)}
@@ -222,8 +223,7 @@ export default function DashboardPage({
                           </strong>
                         </StudentLink>
                         <small>
-                          {t("Regjistruar më ")}
-                          {date(s.createdAt)}
+                          {t("Regjistruar më {0}", [date(s.createdAt)])}
                         </small>
                       </div>
                       <Badge status={s.status} />

@@ -65,10 +65,10 @@ function ConfirmBatch({ rows, close, finished }) {
         {results ? (
           <>
             <p role="status">
-              {t("U regjistruan ")}
-              {results.filter((r) => r.ok).length}
-              {t(" nga")} {rows.length}
-              {t(" fatura.")}
+              {t("U regjistruan {0} nga {1} fatura.", [
+                results.filter((r) => r.ok).length,
+                rows.length,
+              ])}
             </p>
             {results
               .filter((r) => !r.ok)
@@ -89,10 +89,10 @@ function ConfirmBatch({ rows, close, finished }) {
         ) : (
           <>
             <p>
-              {rows.length}
-              {t(" fatura për ")}
-              {monthLabel(rows[0].period)}
-              {t(" · Totali:")}{" "}
+              {t("{0} fatura për {1} · Totali:", [
+                rows.length,
+                monthLabel(rows[0].period),
+              ])}{" "}
               <strong>
                 {euro(rows.reduce((sum, row) => sum + cents(row.amount), 0))}
               </strong>
@@ -132,8 +132,7 @@ function ConfirmBatch({ rows, close, finished }) {
             </div>
             {busy && (
               <p role="status">
-                {t("Duke regjistruar… ")}
-                {progress} / {rows.length}
+                {t("Duke regjistruar… {0} / {1}", [progress, rows.length])}
               </p>
             )}
             <div className="modal-actions">
@@ -316,8 +315,7 @@ export default function BatchInvoices({
           {t("Zgjidh të gjithë në këtë faqe")}
         </label>
         <span aria-live="polite">
-          {selectedRows.length}
-          {t(" të zgjedhur ·")}{" "}
+          {t("{0} të zgjedhur ·", [selectedRows.length])}{" "}
           {Number.isFinite(selectedTotal) && selectedTotal >= 0
             ? euro(selectedTotal)
             : t("Kontrolloni zbritjet")}
@@ -401,20 +399,21 @@ export default function BatchInvoices({
                         <strong
                           className={`batch-absence-count${attendance.absences ? " has-absences" : ""}`}
                         >
-                          {attendance.absences}
-                          {t(" mungesa (A)")}
+                          {t("{0} mungesa (A)", [attendance.absences])}
                         </strong>
                         <small>{monthLabel(attendance.period)}</small>
                         <small>
-                          <strong>{presentCount(attendance)}</strong>
-                          {t(" prezent (P) ·")} {attendance.totalLessons}
-                          {t(" orë")}
+                          <strong>{presentCount(attendance)}</strong>{" "}
+                          {t("prezent (P) · {0} orë", [
+                            attendance.totalLessons,
+                          ])}
                         </small>
                         <details className="batch-row-details">
                           <summary>{t("Shiko vijueshmërinë")}</summary>
                           <small>
-                            {attendance.excusedAbsences}
-                            {t(" mungesa me arsye")}
+                            {t("{0} mungesa me arsye", [
+                              attendance.excusedAbsences,
+                            ])}
                           </small>
                         </details>
                       </>

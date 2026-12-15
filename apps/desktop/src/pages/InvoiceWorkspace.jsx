@@ -6,6 +6,7 @@ export default function InvoiceWorkspace({
   user,
   initialView = "list",
   initialPeriod,
+  initialSearch,
 }) {
   const [view, setView] = useState(initialView);
   useEffect(() => setView(initialView), [initialView, initialPeriod]);
@@ -35,6 +36,7 @@ export default function InvoiceWorkspace({
           key={view}
           user={user}
           kind={view === "payments" ? "payments" : "invoices"}
+          initialSearch={view === initialView ? initialSearch : undefined}
         />
       )}
     </>

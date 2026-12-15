@@ -156,19 +156,15 @@ export default function AttendanceImport({ refresh }) {
       {preview && (
         <div className="import-preview">
           <h3>
-            {t("Parashikimi: ")}
-            {preview.count}
-            {t(" rreshta ·")}{" "}
-            {preview.items.filter((r) => r.replacesExisting).length}
-            {t(" zëvendësime")}
+            {t("Parashikimi: {0} rreshta · {1} zëvendësime", [
+              preview.count,
+              preview.items.filter((r) => r.replacesExisting).length,
+            ])}
           </h3>
           {preview.errors.length > 0 && (
             <div className="error" role="alert">
               {preview.errors.map((e, i) => (
-                <p key={i}>
-                  {t("Rreshti ")}
-                  {e.row}: {tm(e.message)}
-                </p>
+                <p key={i}>{t("Rreshti {0}: {1}", [e.row, tm(e.message)])}</p>
               ))}
             </div>
           )}

@@ -344,10 +344,7 @@ export default function Admin({ kind }) {
                   ) : (
                     <>
                       <td>{r.name}</td>
-                      <td>
-                        {Math.ceil(r.size / 1024)}
-                        {t(" KB")}
-                      </td>
+                      <td>{Math.ceil(r.size / 1024)} KB</td>
                       <td>
                         <button
                           className="text-button"
@@ -368,12 +365,7 @@ export default function Admin({ kind }) {
         )}
         {kind === "audit" && (
           <div className="pagination">
-            <span>
-              {t("Faqja ")}
-              {page}
-              {t(" nga ")}
-              {pages}
-            </span>
+            <span>{t("Faqja {0} nga {1}", [page, pages])}</span>
             <div>
               <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
                 {t("Para")}

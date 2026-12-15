@@ -2,8 +2,12 @@ import { t, tm } from "../services/i18n.js";
 import StudentHistory from "../components/StudentHistory";
 import StudentModal from "../components/StudentModal";
 import StudentLink from "../components/StudentLink";
-import { ResourceEditor } from "./ResourcePage";
+import { ResourceEditor } from "../components/ResourceEditor";
 import { getResources } from "./resources";
+import {
+  rememberedFilters,
+  useRememberFilters,
+} from "../hooks/useRememberedFilters";
 import { useDialog } from "../hooks/useDialog";
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
 import { useState, useEffect, useRef } from "react";
@@ -24,23 +28,31 @@ import Badge from "../components/Badge";
 import SortableHeader from "../components/SortableHeader";
 import Lookup from "../components/Lookup";
 import EndEnrollmentDialog from "../components/EndEnrollmentDialog";
+import { useShortcut } from "../hooks/useShortcut";
 export default function StudentsPage({
   user,
   initialStatus = "",
   initialSearch = "",
   initialFilter = "",
+  initialCreate = false,
 }) {
   const updates = useSchoolUpdates();
+  const [saved] = useState(() =>
+    rememberedFilters(
+      "students",
+      !initialStatus && !initialSearch && !initialFilter && !initialCreate,
+    ),
+  );
   const [data, setData] = useState(null),
-    [search, setSearch] = useState(initialSearch),
-    [query, setQuery] = useState(initialSearch),
-    [status, setStatus] = useState(initialStatus),
-    [sort, setSort] = useState("newest"),
-    [filter, setFilter] = useState(initialFilter),
-    [courseId, setCourseId] = useState(""),
-    [groupId, setGroupId] = useState(""),
+    [search, setSearch] = useState(saved.search ?? initialSearch),
+    [query, setQuery] = useState(saved.search ?? initialSearch),
+    [status, setStatus] = useState(saved.status ?? initialStatus),
+    [sort, setSort] = useState(saved.sort ?? "newest"),
+    [filter, setFilter] = useState(saved.filter ?? initialFilter),
+    [courseId, setCourseId] = useState(saved.courseId ?? ""),
+    [groupId, setGroupId] = useState(saved.groupId ?? ""),
     [page, setPage] = useState(1),
-    [editing, setEditing] = useState(null),
+    [editing, setEditing] = useState(initialCreate ? "new" : null),
     [enrolling, setEnrolling] = useState(null),
     [ending, setEnding] = useState(null),
     [history, setHistory] = useState(null),
@@ -50,6 +62,24 @@ export default function StudentsPage({
     [deleting, setDeleting] = useState(null),
     [busy, setBusy] = useState(false);
   useDialog(() => setDeleting(null), busy, Boolean(deleting));
+  useRememberFilters("students", {
+    search,
+    status,
+    sort,
+    filter,
+    courseId,
+    groupId,
+  });
+  const filtered = Boolean(query || status || filter || courseId || groupId);
+  function clearFilters() {
+    setFilter("");
+    setStatus("");
+    setSearch("");
+    setQuery("");
+    setCourseId("");
+    setGroupId("");
+    setPage(1);
+  }
   const previousSort = useRef(sort);
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -120,6 +150,7 @@ export default function StudentsPage({
     );
     setPage(1);
   }
+  useShortcut("n", () => setEditing("new"), canWrite && !editing);
   return (
     <>
       <div className="page-heading">
@@ -131,7 +162,11 @@ export default function StudentsPage({
           </p>
         </div>
         {canWrite && (
-          <button className="primary" onClick={() => setEditing("new")}>
+          <button
+            className="primary"
+            title={t("Shkurtore: N")}
+            onClick={() => setEditing("new")}
+          >
             <Plus size={18} />
             {t("Regjistro nxënës")}
           </button>
@@ -205,16 +240,8 @@ export default function StudentsPage({
               }}
             />
           </div>
-          {(filter || courseId || groupId) && (
-            <button
-              className="text-button"
-              onClick={() => {
-                setFilter("");
-                setCourseId("");
-                setGroupId("");
-                setPage(1);
-              }}
-            >
+          {filtered && (
+            <button className="text-button" onClick={clearFilters}>
               {t("Pastro filtrat")}
             </button>
           )}
@@ -380,19 +407,31 @@ export default function StudentsPage({
             <Users size={34} />
             <h3>{t("Nuk u gjetën nxënës")}</h3>
             <p>
-              {query || status
+              {filtered
                 ? t("Provoni një kërkim ose filtër tjetër.")
                 : t("Regjistroni nxënësin e parë për të filluar.")}
             </p>
+            {filtered ? (
+              <button className="secondary" onClick={clearFilters}>
+                {t("Pastro kërkimin dhe filtrat")}
+              </button>
+            ) : (
+              canWrite && (
+                <button className="primary" onClick={() => setEditing("new")}>
+                  <Plus size={16} />
+                  {t("Shto nxënësin e parë")}
+                </button>
+              )
+            )}
           </div>
         )}
         <div className="pagination">
           <span>
-            {data?.total ?? 0}
-            {t(" nxënës · Faqja ")}
-            {page}
-            {t(" nga ")}
-            {data?.pages ?? 1}
+            {t("{0} nxënës · Faqja {1} nga {2}", [
+              data?.total ?? 0,
+              page,
+              data?.pages ?? 1,
+            ])}
           </span>
           <div>
             <button
@@ -487,9 +526,10 @@ export default function StudentsPage({
           >
             <h2 id="delete-title">{t("Fshi nxënësin?")}</h2>
             <p>
-              {t("Regjistrimi i ")}
-              {deleting.firstName} {deleting.lastName}
-              {t(" do të fshihet përgjithmonë. Ky veprim nuk mund të zhbëhet.")}
+              {t(
+                "Regjistrimi i {0} do të fshihet përgjithmonë. Ky veprim nuk mund të zhbëhet.",
+                [`${deleting.firstName} ${deleting.lastName}`],
+              )}
             </p>
             <div className="modal-actions">
               <button

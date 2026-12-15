@@ -12,7 +12,7 @@ const dayNames = () => [
   t("E diel"),
 ];
 
-function endTime(start, minutes) {
+export function endTime(start, minutes) {
   const [hours, mins] = start.split(":").map(Number);
   const total = hours * 60 + mins + minutes;
   return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;

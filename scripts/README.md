@@ -12,3 +12,12 @@
 | Prezantim           | `create-presentation-video.mjs`, `render-presentation-video.py`, `i18n-document-preview.mjs`                                                                                                       | manual                                                        |
 
 Output-i (screenshot, PDF) shkon në `output/`, i cili nuk ruhet në git.
+
+## Rendi i kontrolleve të integrimit
+
+`integration.mjs` nis një Postgres bosh për çdo ekzekutim, por kontrollet brenda
+një ekzekutimi ndajnë të njëjtën DB. Rendi ka rëndësi: `erp-integration` krijon
+të dhënat bazë, pastaj `security-grades-checks` (përdor sesione të veta,
+ndryshon fjalëkalimin e financës), pastaj `--billing`/`--admin-tools`. Prandaj
+`--ui` me përdoruesin e financës duhet ekzekutuar pa `--erp`. Email-et testohen
+me `smtp-sink.mjs` (server SMTP lokal), jo me transport JSON.

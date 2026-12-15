@@ -1,4 +1,5 @@
 "use strict";
+// @ts-check
 const { AsyncLocalStorage } = require("node:async_hooks");
 const {
   translate,

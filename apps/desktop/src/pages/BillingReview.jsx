@@ -485,8 +485,9 @@ export default function BillingReview({ user, initialPeriod }) {
                         <td>
                           {row.attendance.current.absences}
                           <small>
-                            {row.attendance.current.excusedAbsences}
-                            {t(" me arsye")}
+                            {t("{0} me arsye", [
+                              row.attendance.current.excusedAbsences,
+                            ])}
                           </small>
                         </td>
                         <td>
@@ -535,8 +536,7 @@ export default function BillingReview({ user, initialPeriod }) {
         )}
         <div className="pagination">
           <span>
-            {t("Faqja ")}
-            {data?.page ?? page} / {data?.pages ?? 1}
+            {t("Faqja {0} / {1}", [data?.page ?? page, data?.pages ?? 1])}
           </span>
           <div>
             <button

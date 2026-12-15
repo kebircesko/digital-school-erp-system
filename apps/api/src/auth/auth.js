@@ -106,6 +106,19 @@ tslib_1.__decorate(
   "password",
   void 0,
 );
+// Kontrollon kodin 2FA; refuzon ripërdorimin e të njëjtit kod (replay).
+function totpStep(user, code) {
+  let secret;
+  try {
+    secret = (0, totp_1.openSecret)(user.totpSecret);
+  } catch {
+    return null;
+  }
+  const step = (0, totp_1.matchTotp)(secret, code);
+  if (step === null) return null;
+  if (user.totpLastStep != null && step <= user.totpLastStep) return null;
+  return step;
+}
 const publicUser = (user) => ({
   id: user.id,
   email: user.email,
@@ -194,7 +207,8 @@ let AuthController = class AuthController {
     }
     if (user.totpEnabled) {
       if (!dto.code) return { twoFactorRequired: true };
-      if (!(0, totp_1.verifyTotp)(user.totpSecret, dto.code)) {
+      user.usedStep = totpStep(user, dto.code);
+      if (user.usedStep === null) {
         await this.failed(user);
         throw new common_1.UnauthorizedException(
           "Kodi i verifikimit (2FA) është i pasaktë.",
@@ -214,7 +228,11 @@ let AuthController = class AuthController {
       });
       await tx.user.update({
         where: { id: user.id },
-        data: { failedLogins: 0, lockedUntil: null },
+        data: {
+          failedLogins: 0,
+          lockedUntil: null,
+          ...(user.usedStep != null ? { totpLastStep: user.usedStep } : {}),
+        },
       });
       await tx.auditLog.create({ data: { userId: user.id, action: "LOGIN" } });
     });
@@ -286,20 +304,21 @@ let AuthController = class AuthController {
     const secret = (0, totp_1.generateSecret)();
     await this.db.user.update({
       where: { id: req.user.id },
-      data: { totpSecret: secret },
+      data: { totpSecret: (0, totp_1.sealSecret)(secret), totpLastStep: null },
     });
     return { secret, uri: (0, totp_1.otpauthUri)(secret, req.user.email) };
   }
   async enableTotp(dto, req) {
     const user = await this.db.user.findUnique({ where: { id: req.user.id } });
-    if (!user.totpSecret || !(0, totp_1.verifyTotp)(user.totpSecret, dto.code))
+    const step = user.totpSecret ? totpStep(user, dto.code) : null;
+    if (step === null)
       throw new common_1.BadRequestException(
         "Kodi i verifikimit është i pasaktë.",
       );
     await this.db.$transaction([
       this.db.user.update({
         where: { id: user.id },
-        data: { totpEnabled: true },
+        data: { totpEnabled: true, totpLastStep: step },
       }),
       this.db.auditLog.create({
         data: { userId: user.id, action: "2FA_ENABLE", entityId: user.id },
@@ -312,7 +331,7 @@ let AuthController = class AuthController {
     if (
       !user.totpEnabled ||
       !(0, password_1.verifyPassword)(dto.password ?? "", user.passwordHash) ||
-      !(0, totp_1.verifyTotp)(user.totpSecret, dto.code)
+      totpStep(user, dto.code) === null
     )
       throw new common_1.BadRequestException(
         "Fjalëkalimi ose kodi i verifikimit është i pasaktë.",
@@ -320,7 +339,7 @@ let AuthController = class AuthController {
     await this.db.$transaction([
       this.db.user.update({
         where: { id: user.id },
-        data: { totpEnabled: false, totpSecret: null },
+        data: { totpEnabled: false, totpSecret: null, totpLastStep: null },
       }),
       this.db.auditLog.create({
         data: { userId: user.id, action: "2FA_DISABLE", entityId: user.id },

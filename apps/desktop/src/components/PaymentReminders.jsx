@@ -29,7 +29,10 @@ export default function PaymentReminders({ reminders, refresh, canEmail }) {
         body: JSON.stringify({ overdueOnly: true }),
       });
       setEmailResult(
-        `${t("U dërguan:")} ${r.sent} · ${t("Dështuan:")} ${r.failed} · ${t("Të kapërcyer:")} ${r.skipped} · ${t("Pa email:")} ${r.noEmail}`,
+        t(
+          "U dërguan: {0} · Dështuan: {1} · Të kapërcyer: {2} · Pa email: {3}",
+          [r.sent, r.failed, r.skipped, r.noEmail],
+        ),
       );
     } catch (e) {
       setError(e.message);
@@ -77,8 +80,7 @@ export default function PaymentReminders({ reminders, refresh, canEmail }) {
       <div className="card-heading">
         <div>
           <h2>
-            <Bell size={18} aria-hidden="true" />
-            {t(" Njoftimet e pagesave")}
+            <Bell size={18} aria-hidden="true" /> {t("Njoftimet e pagesave")}
           </h2>
           <p>
             {t(
@@ -108,16 +110,14 @@ export default function PaymentReminders({ reminders, refresh, canEmail }) {
           aria-pressed={tab === "upcoming"}
           onClick={() => setTab("upcoming")}
         >
-          {t("Sot dhe 7 ditët e ardhshme (")}
-          {reminders.upcoming.total})
+          {t("Sot dhe 7 ditët e ardhshme ({0})", [reminders.upcoming.total])}
         </button>
         <button
           className="secondary"
           aria-pressed={tab === "overdue"}
           onClick={() => setTab("overdue")}
         >
-          {t("Me vonesë (")}
-          {reminders.overdue.total})
+          {t("Me vonesë ({0})", [reminders.overdue.total])}
         </button>
       </div>
       {error && (
@@ -211,11 +211,10 @@ export default function PaymentReminders({ reminders, refresh, canEmail }) {
           </table>
           {group.total > group.items.length && (
             <p className="reminder-limit">
-              {t("Shfaqen ")}
-              {group.items.length}
-              {t(" nga ")}
-              {group.total}
-              {t(" fatura. Listën e plotë e gjeni te Faturat.")}
+              {t(
+                "Shfaqen {0} nga {1} fatura. Listën e plotë e gjeni te Faturat.",
+                [group.items.length, group.total],
+              )}
             </p>
           )}
         </div>

@@ -89,8 +89,7 @@ export default function AttendanceSummary({
         <p>{t("Zgjidhni muajin që dëshironi të kontrolloni.")}</p>
       ) : !current ? (
         <p role="status">
-          {t("Duke ngarkuar vijueshmërinë për ")}
-          {period}…
+          {t("Duke ngarkuar vijueshmërinë për {0}…", [period])}
         </p>
       ) : current.error ? (
         <p className="error" role="alert">
@@ -121,13 +120,11 @@ export default function AttendanceSummary({
               ))}
             </dl>
             <p className="attendance-source">
-              {row.totalLessons}
-              {t(" orë gjithsej")}
+              {t("{0} orë gjithsej", [row.totalLessons])}
               {row.counts.unmarked > 0
                 ? t(" · {0} pa shënim", [row.counts.unmarked])
                 : ""}{" "}
-              {t("· Burimi: ")}
-              {row.sourceFile}
+              {t("· Burimi: {0}", [row.sourceFile])}
             </p>
             {!row.hasStatusBreakdown && (
               <p className="attendance-source">
@@ -140,16 +137,20 @@ export default function AttendanceSummary({
         ))
       ) : (
         <p className="attendance-no-data">
-          {t("Nuk ka vijueshmëri të ngarkuar për ")}
-          {period}
-          {courseId ? t(" për këtë kurs") : t(" për këtë nxënës")}
-          {t(". Ngarkojeni te Faturat e muajit.")}
+          {courseId
+            ? t(
+                "Nuk ka vijueshmëri të ngarkuar për {0} për këtë kurs. Ngarkojeni te Faturat e muajit.",
+                [period],
+              )
+            : t(
+                "Nuk ka vijueshmëri të ngarkuar për {0} për këtë nxënës. Ngarkojeni te Faturat e muajit.",
+                [period],
+              )}
         </p>
       )}
       {initialPeriod && initialPeriod !== period && (
         <p className="attendance-source">
-          {t("Muaji i faturës për këtë pagesë: ")}
-          {initialPeriod}.
+          {t("Muaji i faturës për këtë pagesë: {0}.", [initialPeriod])}
         </p>
       )}
     </section>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { t, getLanguage } from "../services/i18n.js";
+import { t } from "../services/i18n.js";
 import { date } from "../services/format";
 import { whatsappUrl } from "../services/payment-reminder";
 
@@ -18,13 +18,13 @@ export default function WhatsAppReminder({ invoice }) {
   );
   const [number, setNumber] = useState(phone);
   const [message, setMessage] = useState(initial);
-  const language = getLanguage();
   useEffect(() => {
     setNumber(phone);
   }, [phone]);
+  // Mesazhi rivendoset kur ndryshon fatura, mbetja, afati ose gjuha.
   useEffect(() => {
     setMessage(initial);
-  }, [invoice.id, invoice.balance, invoice.dueDate, language]);
+  }, [initial]);
   if (
     !["UNPAID", "PARTIAL"].includes(invoice.status) ||
     Number(invoice.balance) <= 0

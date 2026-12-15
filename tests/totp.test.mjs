@@ -39,3 +39,34 @@ test("chatbot-i fsheh telefonat dhe email-at para dërgimit te Groq", () => {
     "Faturat më 2026-11-05 dhe [telefon]",
   );
 });
+
+test("sekreti i 2FA enkriptohet me çelësin e serverit dhe hapet sërish", () => {
+  const previous = process.env.TOTP_KEY;
+  process.env.TOTP_KEY = "a".repeat(64);
+  try {
+    const secret = totp.generateSecret();
+    const sealed = totp.sealSecret(secret);
+    assert.match(sealed, /^enc1:/);
+    assert.ok(!sealed.includes(secret));
+    assert.equal(totp.openSecret(sealed), secret);
+    // Sekretet e vjetra (pa enkriptim) lexohen ende.
+    assert.equal(totp.openSecret(secret), secret);
+    process.env.TOTP_KEY = "b".repeat(64);
+    assert.throws(() => totp.openSecret(sealed));
+  } finally {
+    if (previous === undefined) delete process.env.TOTP_KEY;
+    else process.env.TOTP_KEY = previous;
+  }
+});
+
+test("matchTotp kthen hapin që përputhet", () => {
+  const secret = totp.generateSecret();
+  const now = 1_800_000_000_000;
+  const step = Math.floor(now / 30000);
+  assert.equal(totp.matchTotp(secret, totp.codeAt(secret, step), now), step);
+  assert.equal(
+    totp.matchTotp(secret, totp.codeAt(secret, step + 1), now),
+    step + 1,
+  );
+  assert.equal(totp.matchTotp(secret, "000000x", now), null);
+});

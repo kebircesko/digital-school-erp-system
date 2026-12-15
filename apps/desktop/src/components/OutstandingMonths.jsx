@@ -21,9 +21,10 @@ export default function OutstandingMonths({
     <section className="outstanding-months" aria-label={t("Muajt e papaguar")}>
       <h3>{t("Muajt e papaguar")}</h3>
       <p>
-        {t("Mbyllni fillimisht ")}
-        {monthLabel(oldest)}
-        {t(". Pastaj mund të vazhdoni me muajin tjetër.")}
+        {t(
+          "Mbyllni fillimisht {0}. Pastaj mund të vazhdoni me muajin tjetër.",
+          [monthLabel(oldest)],
+        )}
       </p>
       {rows.map((row) => (
         <div className="outstanding-month" key={row.id}>

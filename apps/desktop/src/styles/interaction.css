@@ -1,0 +1,429 @@
+/* Shared interaction states preserve contrast, including selected filters. */
+.primary svg,
+.secondary svg,
+.danger svg,
+.sidebar svg,
+.icon-button {
+  flex-shrink: 0;
+}
+button.secondary[aria-pressed="true"] {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+button.secondary[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #fff;
+}
+.danger:hover:not(:disabled) {
+  background: #9e2033;
+}
+.icon-button:hover:not(:disabled),
+.row-actions
+  button:where(:not(.primary, .danger, .pay-invoice)):hover:not(:disabled),
+.pagination button:hover:not(:disabled),
+.workspace-tabs button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.text-button:hover:not(:disabled),
+.student-link:hover:not(:disabled) {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sidebar nav button:hover:not(:disabled),
+.nav-group summary:hover {
+  background: #ffffff15;
+  color: #fff;
+}
+.actionable-card:hover:not(:disabled) {
+  background: var(--soft);
+}
+.student-filters {
+  padding: 16px;
+  background: var(--bg);
+  border-radius: 12px 12px 0 0;
+}
+.student-filters .form-grid {
+  width: 100%;
+}
+.student-filters .button-row,
+.billing-filter-tabs,
+.reminder-filters,
+.report-presets {
+  gap: 6px;
+}
+.student-filters .secondary,
+.billing-filter-tabs .secondary,
+.reminder-filters .secondary,
+.report-presets .secondary {
+  min-height: 34px;
+  padding: 7px 10px;
+  white-space: normal;
+}
+.table-toolbar > input:not([type="month"]) {
+  flex: 1 1 220px;
+  max-width: 450px;
+}
+.table-toolbar > *,
+.page-heading > *,
+.card-heading > *,
+.recent-row > div,
+.report-total > div {
+  min-width: 0;
+}
+.student-table table {
+  min-width: 900px;
+}
+.student-table .row-actions {
+  max-width: 210px;
+  white-space: normal;
+}
+.student-table .row-actions button {
+  font-size: 12px;
+  text-align: left;
+}
+.student-table .student-groups > div + div {
+  margin-top: 10px;
+}
+.student-table .student-groups .secondary {
+  min-height: 30px;
+}
+.recent-row strong,
+.invoice-facts dd {
+  overflow-wrap: anywhere;
+}
+.reports-page .report-filters {
+  gap: 16px;
+  padding: 20px;
+}
+.reports-page .report-breakdowns {
+  gap: 16px;
+}
+.reports-page .report-total strong {
+  font-size: clamp(24px, 3vw, 32px);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.reports-page table {
+  white-space: normal;
+  min-width: 640px;
+}
+.reports-page td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.reports-page .legend {
+  font-size: 12px;
+}
+.monthly-invoices .table-toolbar > span,
+.batch-invoice-actions > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.monthly-invoices .table-toolbar,
+.billing-review-filters,
+.batch-invoice-actions {
+  gap: 10px;
+  padding: 16px;
+}
+.batch-invoice-actions {
+  background: var(--bg);
+}
+.batch-invoice-table .batch-action-cell {
+  vertical-align: middle;
+}
+.batch-row-details summary {
+  font-size: 11px;
+}
+.batch-register-single {
+  margin-top: 8px;
+}
+.invoice-dialog .modal-heading > button,
+.modal-heading > button {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.modal-heading > button:hover {
+  background: var(--hover);
+}
+.invoice-facts {
+  padding: 16px;
+  margin: 18px 0;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  gap: 16px;
+}
+.invoice-balance {
+  justify-content: space-between;
+  gap: 16px;
+  border-block: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.invoice-payment-form {
+  padding: 16px;
+}
+.invoice-dialog .modal-actions {
+  flex-wrap: wrap;
+}
+.pdf-import-controls > label:first-child {
+  min-width: min(280px, 100%);
+}
+
+@media (max-width: 1100px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr) 230px;
+  }
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reports-page .report-breakdowns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reports-page .breakdown:last-child {
+    grid-column: 1 / -1;
+  }
+  .header-tools .connection {
+    display: none;
+  }
+  .monthly-invoices .batch-invoice-table tbody {
+    padding: 12px;
+  }
+  .monthly-invoices .batch-invoice-table tr {
+    gap: 12px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .monthly-invoices .batch-invoice-table td {
+    padding: 0;
+  }
+}
+@media (max-width: 800px) {
+  .dashboard-grid,
+  .reports-page .report-breakdowns,
+  .report-filter-grid,
+  .report-course-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .finance-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .page-heading {
+    gap: 14px;
+  }
+  .activity {
+    padding: 20px;
+  }
+  .report-filter-toolbar,
+  .billing-reminder,
+  .context-filter {
+    flex-wrap: wrap;
+  }
+  .header-tools .billing-alert {
+    font-size: 11px;
+  }
+}
+@media (max-width: 650px) {
+  .app-shell {
+    flex-direction: column;
+  }
+  .sidebar {
+    position: static;
+    width: 100%;
+    padding: 14px 16px;
+    gap: 12px;
+  }
+  .sidebar .brand strong {
+    font-size: 12px;
+  }
+  .sidebar .workspace {
+    display: none;
+  }
+  .sidebar nav {
+    min-height: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow: visible;
+  }
+  .sidebar nav > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .sidebar nav button {
+    padding: 9px 10px;
+    gap: 7px;
+  }
+  .nav-group {
+    flex: 1 1 100%;
+    margin-top: 0;
+    padding-top: 0;
+  }
+  .nav-group summary {
+    padding: 8px 10px;
+  }
+  .nav-group button {
+    display: inline-flex;
+    width: auto;
+    margin: 3px;
+  }
+  .sidebar .profile {
+    margin-top: 0;
+    padding-top: 10px;
+  }
+  .main-area {
+    margin-left: 0;
+    width: 100%;
+  }
+  header {
+    padding: 12px 16px;
+    min-height: 56px;
+  }
+  .header-tools {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .header-tools > .icon-button {
+    margin-left: auto;
+  }
+  main {
+    padding: 20px 16px;
+  }
+  footer {
+    padding: 16px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .dashboard-stats,
+  .finance-summary {
+    gap: 10px;
+  }
+  .stat,
+  .finance-summary .card {
+    padding: 14px;
+  }
+  .stat > strong {
+    font-size: 25px;
+  }
+  .stat > div {
+    gap: 6px;
+    align-items: flex-start;
+  }
+  .stat-icon {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+  .stat p {
+    font-size: 11px;
+    align-items: flex-start;
+  }
+  .finance-summary strong {
+    font-size: 20px;
+  }
+  .page-heading .button-row,
+  .student-filters .form-grid,
+  .search {
+    width: 100%;
+    max-width: none;
+  }
+  .table-toolbar > input:not([type="month"]),
+  .table-toolbar .search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .table-toolbar select {
+    flex: 1 1 130px;
+    margin-left: 0;
+  }
+  .monthly-invoices .table-toolbar label {
+    flex-wrap: wrap;
+  }
+  .workspace-tabs {
+    gap: 0;
+    margin-bottom: 20px;
+  }
+  .workspace-tabs button {
+    flex: 1;
+    padding: 10px 8px;
+    font-size: 11px;
+  }
+  .billing-review-filters > select,
+  .billing-review-filters > input,
+  .billing-filter-tabs {
+    width: 100%;
+  }
+  .billing-filter-tabs button {
+    flex: 1 1 130px;
+  }
+  .monthly-invoices .batch-invoice-table tr {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+  .monthly-invoices .batch-action-cell {
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .welcome-strip {
+    padding: 18px;
+    gap: 12px;
+  }
+  .welcome-strip button {
+    margin-left: 0;
+  }
+  .strip-icon {
+    flex-shrink: 0;
+  }
+  .income-chart {
+    padding: 18px;
+  }
+  .recent-list {
+    padding-inline: 16px;
+  }
+  .recent-row {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .recent-row > div:nth-child(2) {
+    flex: 1;
+  }
+  .modal-backdrop {
+    padding: 10px;
+  }
+  .modal {
+    --modal-padding: 18px;
+    max-height: calc(100dvh - 20px);
+  }
+  .invoice-dialog-toolbar {
+    gap: 8px;
+  }
+  .invoice-dialog-toolbar > button {
+    flex: 1 1 auto;
+  }
+  .invoice-state {
+    margin-left: 0;
+  }
+  .invoice-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .invoice-balance > div {
+    flex: 1 1 90px;
+  }
+  .invoice-dialog .modal-actions > button {
+    flex: 1 1 auto;
+    white-space: normal;
+  }
+}
+@media (max-width: 380px) {
+  .dashboard-stats,
+  .finance-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

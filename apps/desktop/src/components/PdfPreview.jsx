@@ -82,10 +82,13 @@ export default function PdfPreview({ path, filename, autoPrint, close }) {
       setError(error.message || t("Printimi nuk mund të hapej."));
     }
   }
+  // Ref që efekti të thërrasë gjithmonë versionin e fundit të print().
+  const printRef = useRef(print);
+  printRef.current = print;
   useEffect(() => {
     if (!autoPrint || !pages.length || printed.current) return;
     printed.current = true;
-    const frame = requestAnimationFrame(print);
+    const frame = requestAnimationFrame(() => printRef.current());
     return () => cancelAnimationFrame(frame);
   }, [autoPrint, pages]);
   async function save() {

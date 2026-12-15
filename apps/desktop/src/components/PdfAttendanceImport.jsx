@@ -176,27 +176,25 @@ export default function PdfAttendanceImport({ imported }) {
       {preview && (
         <div className="import-preview">
           <h3>
-            {t("Muaji: ")}
-            {preview.report.period} · {preview.report.students}
-            {t(" nxënës ·")} {preview.report.totalLessons}
-            {t(" orë")}
+            {t("Muaji: {0} · {1} nxënës · {2} orë", [
+              preview.report.period,
+              preview.report.students,
+              preview.report.totalLessons,
+            ])}
           </h3>
           <p>
             {t("Klasa në raport: ")}
             <strong>{preview.report.className}</strong>
           </p>
           <p>
-            {t("Grupi në ERP: ")}
-            <strong>{preview.report.groupName}</strong>
-            {t(". Kontrolloni që përputhen para ruajtjes.")}
+            {t("Grupi në ERP: {0}. Kontrolloni që përputhen para ruajtjes.", [
+              preview.report.groupName,
+            ])}
           </p>
           {preview.errors.length > 0 && (
             <div className="error pdf-import-errors" role="alert">
               {preview.errors.map((e, i) => (
-                <p key={i}>
-                  {t("Rreshti ")}
-                  {e.row}: {tm(e.message)}
-                </p>
+                <p key={i}>{t("Rreshti {0}: {1}", [e.row, tm(e.message)])}</p>
               ))}
             </div>
           )}

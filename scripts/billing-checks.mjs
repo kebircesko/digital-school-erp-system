@@ -396,7 +396,10 @@ export async function billingChecks({
     await paymentDialog
       .getByLabel("Kërko: Nxënësi", { exact: true })
       .fill("Afati Prova");
-    await paymentDialog.getByRole("option", { name: /Afati Prova/ }).click();
+    await paymentDialog
+      .getByRole("option", { name: /Afati Prova/ })
+      .first()
+      .click();
     await paymentDialog.locator(".allocation-row").nth(1).waitFor();
     const oldCheck = paymentDialog
       .locator(".allocation-row")
@@ -427,10 +430,14 @@ export async function billingChecks({
     await paymentDialog
       .getByRole("button", { name: "Anulo", exact: true })
       .click();
-    await page.getByLabel("Kërko nxënës nga çdo faqe").fill("Afati");
+    await page.keyboard.press("Control+k");
     await page
-      .locator(".quick-results")
-      .getByRole("button", { name: /Afati Prova/ })
+      .getByRole("dialog", { name: "Kërko kudo" })
+      .getByLabel("Kërko kudo")
+      .fill("Afati");
+    await page
+      .getByRole("option", { name: /Afati Prova/ })
+      .first()
       .click();
     const profile = page.getByRole("dialog", { name: "Profili · Afati Prova" });
     await profile.getByRole("region", { name: "Muajt e papaguar" }).waitFor();
@@ -584,7 +591,10 @@ export async function billingChecks({
     await newInvoice
       .getByLabel("Kërko: Nxënësi", { exact: true })
       .fill("Afati");
-    await newInvoice.getByRole("option", { name: /Afati Prova/ }).waitFor();
+    await newInvoice
+      .getByRole("option", { name: /Afati Prova/ })
+      .first()
+      .waitFor();
     await page.keyboard.press("Escape");
     check(
       (await newInvoice.count()) === 1 &&
@@ -721,10 +731,14 @@ export async function billingChecks({
         .fill("admin@test.invalid");
       await win.getByLabel("Fjalëkalimi", { exact: true }).fill(loginPassword);
       await win.getByRole("button", { name: "Kyçu në platformë" }).click();
-      await win.getByLabel("Kërko nxënës nga çdo faqe").fill("Afati");
+      await win.keyboard.press("Control+k");
       await win
-        .locator(".quick-results")
-        .getByRole("button", { name: /Afati Prova/ })
+        .getByRole("dialog", { name: "Kërko kudo" })
+        .getByLabel("Kërko kudo")
+        .fill("Afati");
+      await win
+        .getByRole("option", { name: /Afati Prova/ })
+        .first()
         .click();
       await win
         .getByRole("dialog")

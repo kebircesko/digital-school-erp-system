@@ -72,7 +72,7 @@ export default function Grades({ user }) {
       });
       setScores({});
       setForm({ ...form, title: "" });
-      setNotice(`${t("U ruajtën notat:")} ${result.created}`);
+      setNotice(t("U ruajtën notat: {0}", [result.created]));
       await load();
     } catch (e) {
       setError(e.message);

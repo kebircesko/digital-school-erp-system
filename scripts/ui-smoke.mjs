@@ -5,7 +5,7 @@ export async function desktopSmoke(credentials) {
   const env = { ...process.env, ELECTRON_DEV: "0" };
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({
-    args: ["apps/desktop"],
+    args: process.env.CI ? ["--no-sandbox", "apps/desktop"] : ["apps/desktop"],
     env,
     timeout: 30000,
   });
@@ -25,6 +25,18 @@ export async function desktopSmoke(credentials) {
         console.log("API:", response.status(), response.url());
     });
     page.on("pageerror", (error) => console.error("Renderer:", error.message));
+    // Nis nga gjendja e pastër: tema e ruajtur nga një nisje e mëparshme
+    // (p.sh. modaliteti i errët) prish kontrollin e temës më poshtë.
+    // Zoom-i ruhet nga Electron; testi nis gjithmonë me 100%.
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1),
+    );
+    // Testi lidhet gjithmonë me API-në e përkohshme, jo me adresën e ruajtur.
+    await page.evaluate(() => {
+      localStorage.removeItem("theme");
+      localStorage.setItem("erp-api-url", "http://127.0.0.1:3109/api");
+    });
+    await page.reload();
     await page.getByLabel("Emaili", { exact: true }).fill(credentials.email);
     await page
       .getByLabel("Fjalëkalimi", { exact: true })
@@ -63,8 +75,13 @@ export async function desktopSmoke(credentials) {
     await page
       .getByText("Nxënës Ndryshuar Sintetik", { exact: true })
       .waitFor();
+    const wasDark =
+      (await page.locator("html").getAttribute("class")) === "dark";
     await page.getByRole("button", { name: "Ndrysho temën" }).click();
-    assert.equal(await page.locator("html").getAttribute("class"), "dark");
+    assert.equal(
+      (await page.locator("html").getAttribute("class")) === "dark",
+      !wasDark,
+    );
     await mkdir("tests/screenshots", { recursive: true });
     await page.screenshot({ path: "tests/screenshots/students-dark.png" });
     await page.getByRole("button", { name: "Ndrysho temën" }).click();

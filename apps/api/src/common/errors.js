@@ -1,4 +1,5 @@
 "use strict";
+// @ts-check
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DatabaseErrors = void 0;
 const tslib_1 = require("tslib");

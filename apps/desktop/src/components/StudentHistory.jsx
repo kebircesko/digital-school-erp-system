@@ -168,9 +168,7 @@ export default function StudentHistory({
             </small>
             {e.monthlyPrice !== undefined && (
               <span>
-                {e.monthlyPrice}
-                {t(" € · Zbritja ")}
-                {e.discount} €
+                {t("{0} € · Zbritja {1} €", [e.monthlyPrice, e.discount])}
               </span>
             )}
             {canManageEnrollments &&
@@ -210,9 +208,7 @@ export default function StudentHistory({
                   {t("PDF / Printo")}
                 </button>
                 <span>
-                  {i.amount}
-                  {t(" € · Paguar ")}
-                  {i.paidAmount} €
+                  {t("{0} € · Paguar {1} €", [i.amount, i.paidAmount])}
                 </span>
                 {["UNPAID", "PARTIAL"].includes(i.status) &&
                   Number(i.amount) > Number(i.paidAmount) && (

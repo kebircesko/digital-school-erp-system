@@ -24,7 +24,8 @@ export default function AdminTasks({ studentId, compact = false, openAll }) {
       { signal: controller.signal },
     )
       .then((result) => {
-        if (!controller.signal.aborted) setRows(result);
+        if (!controller.signal.aborted)
+          setRows(Array.isArray(result) ? result : (result?.items ?? []));
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(e.message);

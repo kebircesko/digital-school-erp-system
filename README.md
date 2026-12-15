@@ -11,7 +11,11 @@ Kodi burimor përdor JavaScript: `.js` për API-në dhe skriptet, `.jsx` për
 komponentët React. API-ja përdor CommonJS dhe thirrje eksplicite të dekoratorëve
 me `tslib`, duke ruajtur metadatat e NestJS për validim dhe injektim të
 shërbimeve. `npm run build` kontrollon sintaksën dhe kopjon API-në në `dist`,
-ndërsa Vite ndërton ndërfaqen. Nuk nevojitet kompilim TypeScript.
+ndërsa Vite ndërton ndërfaqen. Nuk nevojitet kompilim TypeScript;
+`npm run typecheck` kontrollon me `tsc` modulet që kanë `// @ts-check`
+(fillimisht `common/*` dhe `auth/totp.js`). Kalimi në TypeScript bëhet modul pas
+moduli: shtohet `// @ts-check` dhe rregullohen gabimet para se moduli të prekë
+tjetrin.
 
 Udhëzues për administratorët dhe financat:
 [Përdorimi i aplikacionit](docs/PERDORIMI.md).
@@ -136,6 +140,9 @@ Pas 5 kyçjeve të dështuara llogaria bllokohet 15 minuta. Çdo përdorues mund
 ndryshojë fjalëkalimin te **Llogaria ime** (ikona e çelësit poshtë majtas) dhe
 të aktivizojë verifikimin me dy hapa (TOTP: Google/Microsoft Authenticator).
 Nëse dikush humb telefonin, administratori përdor "Rivendos 2FA" te Përdoruesit.
+Sekreti TOTP ruhet i enkriptuar (AES-256-GCM) me çelësin `TOTP_KEY` (ose
+`BACKUP_KEY` nëse mungon); një kod i përdorur nuk pranohet sërish. Kufiri i
+kyçjeve është 10/minutë për email+IP dhe 60/minutë për IP.
 
 Asistenti AI (Groq) nuk merr rezultate nga databaza: përgjigjet me emra/shuma
 zëvendësohen në historikun që i dërgohet modelit, dhe telefonat/email-at fshihen

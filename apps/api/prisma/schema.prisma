@@ -41,6 +41,7 @@ model User {
   passwordChangedAt DateTime?
   totpSecret        String?
   totpEnabled       Boolean             @default(false)
+  totpLastStep      Int?
 }
 
 model Session {

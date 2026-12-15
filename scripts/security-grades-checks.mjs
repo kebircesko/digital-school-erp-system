@@ -18,7 +18,7 @@ async function sessionFor(db, email) {
   return { user, token };
 }
 
-export async function securityGradesChecks({ request, db }) {
+export async function securityGradesChecks({ request, db, smtp }) {
   // Sesione të freskëta: kontrollet e mëparshme (rikthimi i backup-it) i fshijnë sesionet.
   const admin = (await sessionFor(db, "admin@test.invalid")).token;
   const finance = (await sessionFor(db, "finance@test.invalid")).token;
@@ -50,6 +50,34 @@ export async function securityGradesChecks({ request, db }) {
     await db.auditLog.findFirst({
       where: { userId: locked.id, action: "LOGIN_LOCKED" },
     }),
+  );
+  ok();
+
+  // --- Limiti i kyçjes llogaritet për email+IP: një email i sulmuar
+  // nuk bllokon kyçjen e kolegëve nga e njëjta IP.
+  const throttledEmail = "throttled@test.invalid";
+  await db.user.create({
+    data: {
+      email: throttledEmail,
+      name: "Test Throttle",
+      role: "FINANCE",
+      passwordHash: password.hashPassword(randomBytes(16).toString("hex")),
+    },
+  });
+  for (let i = 0; i < 10; i++)
+    await request(
+      "/auth/login",
+      "POST",
+      { email: throttledEmail, password: "gabim-gabim" },
+      undefined,
+      401,
+    );
+  await request(
+    "/auth/login",
+    "POST",
+    { email: throttledEmail, password: "gabim-gabim" },
+    undefined,
+    429,
   );
   ok();
 
@@ -102,18 +130,30 @@ export async function securityGradesChecks({ request, db }) {
   );
   assert.equal(challenge.twoFactorRequired, true);
   assert.equal(challenge.token, undefined);
+  const loginCode = totp.codeAt(
+    setup.secret,
+    Math.floor(Date.now() / 30000) + 1,
+  );
   const full = await request(
     "/auth/login",
     "POST",
-    {
-      email: twoEmail,
-      password: twoPassword,
-      code: totp.codeAt(setup.secret, Math.floor(Date.now() / 30000)),
-    },
+    { email: twoEmail, password: twoPassword, code: loginCode },
     undefined,
     201,
   );
   assert.equal(full.user.twoFactorEnabled, true);
+  // I njëjti kod nuk pranohet dy herë (replay).
+  await request(
+    "/auth/login",
+    "POST",
+    { email: twoEmail, password: twoPassword, code: loginCode },
+    undefined,
+    401,
+  );
+  // Sekreti ruhet i enkriptuar në databazë.
+  const stored = await db.user.findUnique({ where: { email: twoEmail } });
+  assert.match(stored.totpSecret, /^enc1:/);
+  assert.ok(!stored.totpSecret.includes(setup.secret));
   ok();
 
   // --- Ndërrimi i fjalëkalimit (pa login të ri: verifikim në DB)
@@ -294,7 +334,7 @@ export async function securityGradesChecks({ request, db }) {
   await request(`/grades/${grades[0].id}`, "DELETE", undefined, admin, 200);
   ok();
 
-  // --- Njoftimet (NOTIFY_TRANSPORT=json, pa dërgim real)
+  // --- Njoftimet: dërgim real përmes SMTP te serveri provues lokal
   const status = await request(
     "/notifications/status",
     "GET",
@@ -329,6 +369,12 @@ export async function securityGradesChecks({ request, db }) {
   );
   assert.equal(sent.status, "SENT");
   assert.equal(sent.recipient, "prindi@test.invalid");
+  const mail = smtp.messages.at(-1);
+  assert.deepEqual(mail.to, ["prindi@test.invalid"]);
+  assert.match(mail.from, /erp@test\.invalid/);
+  assert.match(mail.data, /Arta Notat/);
+  assert.match(mail.data, /2026-11/);
+  assert.match(mail.data, /Kurs Notash/);
   await request(
     "/notifications",
     "POST",

@@ -177,17 +177,10 @@ try {
     );
     await page.getByRole("button", { name: "Kthehu", exact: true }).click();
     await page.getByRole("heading", { name: /Mirë se erdhe/ }).waitFor();
-    const search = page.getByLabel("Kërko nxënës nga çdo faqe");
     await page.keyboard.press("Control+k");
-    assert.equal(
-      await search.evaluate((el) => el === document.activeElement),
-      true,
-    );
-    await search.fill("044123456");
-    await page
-      .locator(".quick-results")
-      .getByRole("button", { name: /Arta Testi/ })
-      .click();
+    const palette = page.getByRole("dialog", { name: "Kërko kudo" });
+    await palette.getByLabel("Kërko kudo").fill("044123456");
+    await palette.getByRole("option", { name: /Arta Testi/ }).click();
     await page.getByRole("dialog", { name: "Profili · Arta Testi" }).waitFor();
     if (role !== "INSTRUCTOR") {
       await page
@@ -248,9 +241,13 @@ try {
         await page.getByLabel("Nga data").inputValue(),
         calendarDay(),
       );
-      await search.fill("Arta");
+      await page.keyboard.press("Control+k");
       await page
-        .getByRole("button", { name: "Shiko listën e plotë →" })
+        .getByRole("dialog", { name: "Kërko kudo" })
+        .getByLabel("Kërko kudo")
+        .fill("Arta");
+      await page
+        .getByRole("option", { name: /Shiko të gjithë nxënësit/ })
         .click();
       assert.equal(
         await page.getByLabel("Kërko nxënës", { exact: true }).inputValue(),

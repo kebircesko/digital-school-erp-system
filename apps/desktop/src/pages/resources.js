@@ -57,7 +57,7 @@ export function getResources() {
         },
         {
           label: t("Kohëzgjatja"),
-          render: (r) => r.durationMonths + t(" muaj"),
+          render: (r) => t("{0} muaj", [r.durationMonths]),
         },
         {
           label: t("Statusi"),

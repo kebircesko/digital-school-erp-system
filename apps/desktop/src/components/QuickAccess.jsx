@@ -24,28 +24,11 @@ export default function QuickAccess({ user, navigate, showSearch = true }) {
         setSearch("");
       }
     };
-    const shortcut = (event) => {
-      if (
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === "k" &&
-        !document.querySelector('[role="dialog"]')
-      ) {
-        event.preventDefault();
-        const target = showSearch
-          ? input.current
-          : (document.querySelector(
-              `main input[aria-label^="${t("Kërko")}"]`,
-            ) ?? document.querySelector("main .table-toolbar input"));
-        target?.focus();
-      }
-    };
     document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", shortcut);
     return () => {
       document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", shortcut);
     };
-  }, [showSearch]);
+  }, []);
   useEffect(() => {
     setResults(null);
     setError("");
@@ -128,9 +111,7 @@ export default function QuickAccess({ user, navigate, showSearch = true }) {
             >
               <X size={16} />
             </button>
-          ) : (
-            <kbd>{t("Ctrl K")}</kbd>
-          )}
+          ) : null}
           {search.trim() && (
             <div
               className="quick-results"

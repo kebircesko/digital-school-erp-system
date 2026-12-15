@@ -178,10 +178,9 @@ export function PaymentEditor({ close, saved }) {
             )}
             {invoices.length > 0 && (
               <p className="payment-order-note">
-                {t("Mbyllni fillimisht ")}
-                {monthLabel(invoices[0].period)}
                 {t(
-                  ". Për të përfshirë muajin tjetër, mbuloni plotësisht faturat e muajve më të vjetër.",
+                  "Mbyllni fillimisht {0}. Për të përfshirë muajin tjetër, mbuloni plotësisht faturat e muajve më të vjetër.",
+                  [monthLabel(invoices[0].period)],
                 )}
               </p>
             )}
@@ -208,15 +207,12 @@ export function PaymentEditor({ close, saved }) {
                       }
                     />
                     {monthLabel(i.period)} · {i.number}
-                    <small>
-                      {t("Mbetja: ")}
-                      {balance} €
-                    </small>
+                    <small>{t("Mbetja: {0} €", [balance])}</small>
                   </label>
                   {i.id in allocations && (
                     <input
                       ref={i.id === firstAllocatedId ? amountRef : null}
-                      aria-label={t("Shuma për ") + i.number}
+                      aria-label={t("Shuma për {0}", [i.number])}
                       inputMode="decimal"
                       pattern="[0-9]+([.][0-9]{1,2})?"
                       required

@@ -233,11 +233,10 @@ export default function StudentLookup({
               )}
               {current.total > rows.length && (
                 <p className="student-lookup-hint">
-                  {t("Shfaqen ")}
-                  {rows.length}
-                  {t(" nga ")}
-                  {current.total}
-                  {t(". Shkruani më shumë shkronja për ta ngushtuar kërkimin.")}
+                  {t(
+                    "Shfaqen {0} nga {1}. Shkruani më shumë shkronja për ta ngushtuar kërkimin.",
+                    [rows.length, current.total],
+                  )}
                 </p>
               )}
             </>

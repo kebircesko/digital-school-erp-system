@@ -1,5 +1,6 @@
 import { erpChecks } from "./erp-integration.mjs";
 import { securityGradesChecks } from "./security-grades-checks.mjs";
+import { startSmtpSink } from "./smtp-sink.mjs";
 import EmbeddedPostgres from "embedded-postgres";
 import { PrismaClient } from "@prisma/client";
 import { spawn } from "node:child_process";
@@ -40,6 +41,7 @@ const backupKey = randomBytes(32).toString("hex");
 process.env.ERP_TEST_BACKUP_KEY = backupKey;
 let server,
   db,
+  smtp,
   logs = "";
 function command(cmd, args, env = {}) {
   return new Promise((resolve, reject) => {
@@ -92,6 +94,7 @@ try {
         passwordHash: password.hashPassword(loginPassword),
       },
     });
+  smtp = await startSmtpSink();
   server = spawn(process.execPath, ["apps/api/dist/main.js"], {
     env: {
       ...process.env,
@@ -99,7 +102,10 @@ try {
       PORT: "3109",
       AUTO_INVOICES: "false",
       AUTO_BACKUP: "false",
-      NOTIFY_TRANSPORT: "json",
+      // Njoftimet kalojnë nga SMTP i vërtetë (server provues lokal).
+      SMTP_HOST: "127.0.0.1",
+      SMTP_PORT: String(smtp.port),
+      SMTP_FROM: "ERP Test <erp@test.invalid>",
       BACKUP_KEY: backupKey,
       BACKUP_DIR: join(dir, "backups"),
       HOST: "127.0.0.1",
@@ -318,7 +324,7 @@ try {
       loginPassword,
     });
     passed += erpExtra;
-    passed += await securityGradesChecks({ request, db });
+    passed += await securityGradesChecks({ request, db, smtp });
   }
   if (process.env.UI_TEST === "1") {
     const { desktopSmoke } = await import("./ui-smoke.mjs");
@@ -370,6 +376,7 @@ try {
     });
   }
   if (db) await db.$disconnect();
+  if (smtp) await smtp.close();
   await pg.stop().catch(() => {});
   await rm(dir, { recursive: true, force: true });
 }
