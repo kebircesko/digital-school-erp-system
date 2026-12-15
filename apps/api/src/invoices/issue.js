@@ -21,7 +21,11 @@ async function issueInvoice(tx, enrollment, details, amount, notes, userId) {
       ...(details.attendance ? { attendanceSnapshot: details.attendance } : {}),
     },
   });
-  await audit(tx, userId, "INVOICE_APPROVE", invoice.id);
+  await audit(tx, userId, "INVOICE_APPROVE", invoice.id, {
+    number: invoice.number,
+    period: invoice.period,
+    amount: invoice.amount.toFixed(2),
+  });
   return invoice;
 }
 module.exports = { issueInvoice };

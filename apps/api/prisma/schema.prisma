@@ -19,20 +19,28 @@ enum StudentStatus {
 }
 
 model User {
-  id            String              @id @default(uuid()) @db.Uuid
-  email         String              @unique
-  name          String
-  passwordHash  String
-  role          Role                @default(INSTRUCTOR)
-  active        Boolean             @default(true)
-  createdAt     DateTime            @default(now())
-  sessions      Session[]
-  audits        AuditLog[]
-  groups        Group[]
-  payments      Payment[]
-  invoicePrices InvoicePriceDraft[]
-  tasks         AdminTask[]
-  cashClosures  CashClosure[]
+  id                String              @id @default(uuid()) @db.Uuid
+  email             String              @unique
+  name              String
+  passwordHash      String
+  role              Role                @default(INSTRUCTOR)
+  active            Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  sessions          Session[]
+  audits            AuditLog[]
+  groups            Group[]
+  payments          Payment[]
+  invoicePrices     InvoicePriceDraft[]
+  tasks             AdminTask[]
+  cashClosures      CashClosure[]
+  grades            Grade[]
+  notifications     Notification[]
+  // Siguria e kyçjes
+  failedLogins      Int                 @default(0)
+  lockedUntil       DateTime?
+  passwordChangedAt DateTime?
+  totpSecret        String?
+  totpEnabled       Boolean             @default(false)
 }
 
 model Session {
@@ -53,6 +61,7 @@ model Student {
   birthDate       DateTime      @db.Date
   parentName      String
   parentPhone     String
+  parentEmail     String?
   address         String?
   notes           String?
   status          StudentStatus @default(ACTIVE)
@@ -65,7 +74,9 @@ model Student {
   registrationKey String?       @unique @db.Uuid
   tasks           AdminTask[]
 
-  attendance MonthlyAttendance[]
+  attendance    MonthlyAttendance[]
+  grades        Grade[]
+  notifications Notification[]
 
   @@index([status, lastName, firstName])
 }
@@ -76,9 +87,11 @@ model AuditLog {
   user      User?    @relation(fields: [userId], references: [id])
   action    String
   entityId  String?
+  details   Json?
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+  @@index([entityId])
 }
 
 enum ActivityStatus {
@@ -116,6 +129,7 @@ model Course {
   enrollments    Enrollment[]
   invoices       Invoice[]
   attendance     MonthlyAttendance[]
+  grades         Grade[]
 }
 
 model Group {
@@ -134,6 +148,7 @@ model Group {
   createdAt       DateTime       @default(now())
   enrollments     Enrollment[]
   invoices        Invoice[]
+  grades          Grade[]
 }
 
 model Enrollment {
@@ -296,4 +311,47 @@ model CashClosure {
   createdAt    DateTime @default(now())
 
   @@unique([day, revision])
+}
+
+model Grade {
+  id        String   @id @default(uuid()) @db.Uuid
+  studentId String   @db.Uuid
+  student   Student  @relation(fields: [studentId], references: [id])
+  courseId  String   @db.Uuid
+  course    Course   @relation(fields: [courseId], references: [id])
+  groupId   String   @db.Uuid
+  group     Group    @relation(fields: [groupId], references: [id])
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  date      DateTime @db.Date
+  score     Decimal  @db.Decimal(5, 2)
+  maxScore  Decimal  @default(100) @db.Decimal(5, 2)
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([studentId, date])
+  @@index([groupId, date])
+}
+
+enum NotificationStatus {
+  SENT
+  FAILED
+}
+
+model Notification {
+  id        String             @id @default(uuid()) @db.Uuid
+  studentId String             @db.Uuid
+  student   Student            @relation(fields: [studentId], references: [id])
+  userId    String?            @db.Uuid
+  user      User?              @relation(fields: [userId], references: [id])
+  type      String
+  channel   String             @default("EMAIL")
+  recipient String
+  subject   String
+  status    NotificationStatus
+  error     String?
+  createdAt DateTime           @default(now())
+
+  @@index([studentId, createdAt])
 }

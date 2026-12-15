@@ -273,6 +273,12 @@ export function getResources() {
           type: "checkbox",
           default: true,
         },
+        {
+          key: "resetTwoFactor",
+          label: t("Rivendos 2FA (nëse përdoruesi e ka humbur telefonin)"),
+          type: "checkbox",
+          default: false,
+        },
       ],
       columns: [
         {
@@ -294,7 +300,16 @@ export function getResources() {
         },
         {
           label: t("Statusi"),
-          render: (r) => (r.active ? t("Aktiv") : t("Joaktiv")),
+          render: (r) =>
+            !r.active
+              ? t("Joaktiv")
+              : r.lockedUntil && new Date(r.lockedUntil) > new Date()
+                ? t("I bllokuar përkohësisht")
+                : t("Aktiv"),
+        },
+        {
+          label: t("2FA"),
+          render: (r) => (r.totpEnabled ? t("Po") : t("Jo")),
         },
       ],
     },

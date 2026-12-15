@@ -18,6 +18,7 @@ class UserDto {
   role;
   active;
   password;
+  resetTwoFactor;
 }
 exports.UserDto = UserDto;
 tslib_1.__decorate(
@@ -80,6 +81,16 @@ tslib_1.__decorate(
   "password",
   void 0,
 );
+tslib_1.__decorate(
+  [
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    tslib_1.__metadata("design:type", Boolean),
+  ],
+  UserDto.prototype,
+  "resetTwoFactor",
+  void 0,
+);
 const select = {
   id: true,
   name: true,
@@ -87,6 +98,8 @@ const select = {
   role: true,
   active: true,
   createdAt: true,
+  totpEnabled: true,
+  lockedUntil: true,
 };
 let UsersController = class UsersController {
   db;
@@ -120,7 +133,7 @@ let UsersController = class UsersController {
         "Fjalëkalimi është i detyrueshëm.",
       );
     return (0, finance_1.atomic)(this.db, async (tx) => {
-      const { password, ...data } = dto;
+      const { password, resetTwoFactor, ...data } = dto;
       const user = await tx.user.create({
         data: {
           ...data,
@@ -160,21 +173,40 @@ let UsersController = class UsersController {
         throw new common_1.BadRequestException(
           "Caktoni instruktor tjetër në grupet aktive para ndryshimit.",
         );
-      const { password, ...data } = dto;
+      const { password, resetTwoFactor, ...data } = dto;
       const result = await tx.user.update({
         where: { id },
         data: {
           ...data,
           email: data.email.trim().toLowerCase(),
           ...(password
-            ? { passwordHash: (0, password_1.hashPassword)(password) }
+            ? {
+                passwordHash: (0, password_1.hashPassword)(password),
+                passwordChangedAt: new Date(),
+                failedLogins: 0,
+                lockedUntil: null,
+              }
             : {}),
+          ...(resetTwoFactor ? { totpEnabled: false, totpSecret: null } : {}),
         },
         select,
       });
-      if (password || user.active !== dto.active || user.role !== dto.role)
+      if (
+        password ||
+        resetTwoFactor ||
+        user.active !== dto.active ||
+        user.role !== dto.role
+      )
         await tx.session.deleteMany({ where: { userId: id } });
-      await (0, finance_1.audit)(tx, req.user.id, "USER_UPDATE", id);
+      await (0, finance_1.audit)(tx, req.user.id, "USER_UPDATE", id, {
+        changed: Object.keys(data).filter((key) =>
+          key === "email"
+            ? user.email !== data.email.trim().toLowerCase()
+            : user[key] !== data[key],
+        ),
+        passwordReset: Boolean(password),
+        twoFactorReset: Boolean(resetTwoFactor),
+      });
       return result;
     });
   }

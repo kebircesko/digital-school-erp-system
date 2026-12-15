@@ -11,6 +11,9 @@ import Admin from "./pages/Admin";
 import AdminTasks from "./components/AdminTasks";
 import DataQuality from "./pages/DataQuality";
 import CashClose from "./pages/CashClose";
+import Grades from "./pages/Grades";
+import Schedule from "./pages/Schedule";
+import AccountSettings from "./components/AccountSettings";
 import {
   BookOpen,
   CalendarDays,
@@ -23,6 +26,9 @@ import {
   HandCoins,
   Bell,
   ArrowLeft,
+  GraduationCap,
+  CalendarClock,
+  KeyRound,
 } from "lucide-react";
 import Login from "./pages/Login";
 import DashboardPage from "./pages/Dashboard";
@@ -48,6 +54,7 @@ export default function App() {
   const [checkingSession, setCheckingSession] = useState(hasSession),
     [sessionError, setSessionError] = useState(""),
     [sessionAttempt, setSessionAttempt] = useState(0);
+  const [account, setAccount] = useState(false);
   const [user, setUser] = useState(null),
     [routes, setRoutes] = useState([
       {
@@ -229,6 +236,16 @@ export default function App() {
       label: t("Regjistrimet"),
       icon: ClipboardList,
     },
+    {
+      id: "schedule",
+      label: t("Orari"),
+      icon: CalendarClock,
+    },
+    {
+      id: "grades",
+      label: t("Notat"),
+      icon: GraduationCap,
+    },
     ...(user.role !== "INSTRUCTOR"
       ? [
           {
@@ -293,6 +310,8 @@ export default function App() {
                         "courses",
                         "groups",
                         "enrollments",
+                        "schedule",
+                        "grades",
                       ]
                     : ["dashboard", "students", "invoices", "financial"];
                 const button = (item) => (
@@ -320,6 +339,8 @@ export default function App() {
                             "courses",
                             "groups",
                             "enrollments",
+                            "schedule",
+                            "grades",
                             "debts",
                             "data-quality",
                             "cash-close",
@@ -333,6 +354,8 @@ export default function App() {
                               "courses",
                               "groups",
                               "enrollments",
+                              "schedule",
+                              "grades",
                               "debts",
                               "data-quality",
                               "cash-close",
@@ -370,6 +393,13 @@ export default function App() {
                 <strong>{user.name}</strong>
                 <small>{roleLabel[user.role]}</small>
               </div>
+              <button
+                title={t("Llogaria ime")}
+                aria-label={t("Llogaria ime")}
+                onClick={() => setAccount(true)}
+              >
+                <KeyRound size={18} />
+              </button>
               <button title={t("Çkyçu")} onClick={logout}>
                 <LogOut size={18} />
               </button>
@@ -522,6 +552,10 @@ export default function App() {
                 <DataQuality navigate={navigate} />
               ) : page === "cash-close" && user.role !== "INSTRUCTOR" ? (
                 <CashClose />
+              ) : page === "grades" ? (
+                <Grades user={user} />
+              ) : page === "schedule" ? (
+                <Schedule />
               ) : page === "invoices" ? (
                 <InvoiceWorkspace
                   key={routes.length}
@@ -545,6 +579,13 @@ export default function App() {
             </footer>
           </div>
         </div>
+        {account && (
+          <AccountSettings
+            user={user}
+            close={() => setAccount(false)}
+            updated={setUser}
+          />
+        )}
       </StudentWorkspace>
     </PdfWorkspace>
   );

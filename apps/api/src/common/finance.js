@@ -73,8 +73,10 @@ async function atomic(db, work) {
   }
   throw new common_1.ConflictException();
 }
-async function audit(tx, userId, action, entityId) {
-  await tx.auditLog.create({ data: { userId, action, entityId } });
+async function audit(tx, userId, action, entityId, details) {
+  await tx.auditLog.create({
+    data: { userId, action, entityId, ...(details ? { details } : {}) },
+  });
 }
 async function number(tx, prefix, year) {
   const key = `${prefix}-${year}`;

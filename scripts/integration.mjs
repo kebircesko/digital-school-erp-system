@@ -1,4 +1,5 @@
 import { erpChecks } from "./erp-integration.mjs";
+import { securityGradesChecks } from "./security-grades-checks.mjs";
 import EmbeddedPostgres from "embedded-postgres";
 import { PrismaClient } from "@prisma/client";
 import { spawn } from "node:child_process";
@@ -8,6 +9,19 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import password from "../apps/api/dist/auth/password.js";
+
+// Flamuj CLI (p.sh. `--erp --billing`) në vend të variablave të mjedisit.
+const flags = {
+  "--erp": "ERP_TEST",
+  "--billing": "BILLING_TEST",
+  "--ui": "UI_TEST",
+  "--erp-ui": "ERP_UI_TEST",
+  "--admin-tools": "ADMIN_TOOLS_TEST",
+};
+for (const arg of process.argv.slice(2)) {
+  if (!flags[arg]) throw new Error(`Flamur i panjohur: ${arg}`);
+  process.env[flags[arg]] = "1";
+}
 const dir = await mkdtemp(join(tmpdir(), "erp-pg-"));
 const secret = randomBytes(24).toString("hex");
 const url = `postgresql://erp:${secret}@127.0.0.1:55439/erp_test`;
@@ -85,6 +99,7 @@ try {
       PORT: "3109",
       AUTO_INVOICES: "false",
       AUTO_BACKUP: "false",
+      NOTIFY_TRANSPORT: "json",
       BACKUP_KEY: backupKey,
       BACKUP_DIR: join(dir, "backups"),
       HOST: "127.0.0.1",
@@ -303,6 +318,7 @@ try {
       loginPassword,
     });
     passed += erpExtra;
+    passed += await securityGradesChecks({ request, db });
   }
   if (process.env.UI_TEST === "1") {
     const { desktopSmoke } = await import("./ui-smoke.mjs");

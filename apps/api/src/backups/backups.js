@@ -57,6 +57,8 @@ let BackupService = class BackupService {
         temp = (0, node_path_1.join)(this.dir, name + ".tmp");
       await (0, promises_1.writeFile)(temp, data, { mode: 0o600 });
       await (0, promises_1.rename)(temp, (0, node_path_1.join)(this.dir, name));
+      await this.copyOffsite(name, data);
+      await this.prune();
       await this.db.auditLog.create({
         data: { userId, action: "BACKUP_CREATE", entityId: name },
       });
@@ -64,6 +66,35 @@ let BackupService = class BackupService {
     } finally {
       this.busy = false;
     }
+  }
+  // Kopje e dytë jashtë serverit (p.sh. disk i jashtëm, NAS ose dosje e sinkronizuar në cloud).
+  async copyOffsite(name, data) {
+    const target = process.env.BACKUP_COPY_DIR?.trim();
+    if (!target) return;
+    try {
+      const dir = (0, node_path_1.resolve)(target);
+      await (0, promises_1.mkdir)(dir, { recursive: true, mode: 0o700 });
+      const temp = (0, node_path_1.join)(dir, name + ".tmp");
+      await (0, promises_1.writeFile)(temp, data, { mode: 0o600 });
+      await (0, promises_1.rename)(temp, (0, node_path_1.join)(dir, name));
+    } catch (error) {
+      console.error(
+        "Kopja e backup-it jashtë serverit dështoi:",
+        error instanceof Error ? error.message : "Gabim",
+      );
+    }
+  }
+  // Mban vetëm N backup-et më të fundit lokalisht (BACKUP_RETENTION, parazgjedhur 30).
+  async prune() {
+    const keep = Number(process.env.BACKUP_RETENTION ?? 30);
+    if (!Number.isInteger(keep) || keep < 1) return;
+    const files = (await this.list()).sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    );
+    for (const file of files.slice(keep))
+      await (0, promises_1.rm)((0, node_path_1.join)(this.dir, file.name), {
+        force: true,
+      });
   }
   async initial() {
     if (process.env.AUTO_BACKUP === "false" || !process.env.BACKUP_KEY) return;

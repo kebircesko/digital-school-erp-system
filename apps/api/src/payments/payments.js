@@ -345,7 +345,18 @@ let PaymentsController = class PaymentsController {
         },
         include,
       });
-      await (0, finance_1.audit)(tx, req.user.id, "PAYMENT_CREATE", payment.id);
+      await (0, finance_1.audit)(
+        tx,
+        req.user.id,
+        "PAYMENT_CREATE",
+        payment.id,
+        {
+          number: payment.number,
+          studentId: dto.studentId,
+          amount: amount.toFixed(2),
+          method: dto.method,
+        },
+      );
       return payment;
     });
   }
@@ -390,7 +401,9 @@ let PaymentsController = class PaymentsController {
           reverseReason: dto.reason,
         },
       });
-      await (0, finance_1.audit)(tx, req.user.id, "PAYMENT_REVERSE", id);
+      await (0, finance_1.audit)(tx, req.user.id, "PAYMENT_REVERSE", id, {
+        reason: dto.reason,
+      });
       return result;
     });
   }

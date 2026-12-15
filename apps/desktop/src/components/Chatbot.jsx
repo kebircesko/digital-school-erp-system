@@ -46,9 +46,14 @@ export default function Chatbot() {
         method: "POST",
         signal: controller.signal,
         body: JSON.stringify({
-          messages: next
-            .slice(-11)
-            .map(({ role, content }) => ({ role, content })),
+          // Rezultatet nga databaza (emra, shuma) nuk i dërgohen modelit të jashtëm.
+          messages: next.slice(-11).map(({ role, content, fromModel }) => ({
+            role,
+            content:
+              role === "assistant" && !fromModel
+                ? "[Rezultat nga databaza i fshehur për privatësi]"
+                : content,
+          })),
         }),
       });
       if (!controller.signal.aborted)
@@ -58,6 +63,7 @@ export default function Chatbot() {
             role: "assistant",
             content: result.reply,
             students: result.students,
+            fromModel: Boolean(result.fromModel),
           },
         ]);
     } catch (e) {
@@ -117,6 +123,11 @@ export default function Chatbot() {
                 </button>
               </div>
             </div>
+            <p className="chatbot-privacy">
+              {t(
+                "Pyetjet tuaja përpunohen nga Groq (shërbim i jashtëm). Mos shkruani të dhëna të ndjeshme; telefonat dhe email-at fshihen automatikisht.",
+              )}
+            </p>
             {configured === false && (
               <div className="chatbot-setup" role="status">
                 {t(

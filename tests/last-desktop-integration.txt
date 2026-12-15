@@ -1,1 +1,0 @@
-28 integration checks passed against real PostgreSQL.

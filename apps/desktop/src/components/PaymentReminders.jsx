@@ -2,13 +2,41 @@ import { t } from "../services/i18n.js";
 import { useState, useEffect } from "react";
 import { api } from "../services/api";
 import SortableHeader from "./SortableHeader";
-import { Bell } from "lucide-react";
+import { Bell, Mail } from "lucide-react";
 import { date } from "../services/format";
 import PaymentDeadline, { useSchoolDay } from "./PaymentDeadline";
 import { InvoiceDialog } from "./InvoiceDialog";
 import StudentLink from "./StudentLink";
 import WhatsAppReminder from "./WhatsAppReminder";
-export default function PaymentReminders({ reminders, refresh }) {
+export default function PaymentReminders({ reminders, refresh, canEmail }) {
+  const [emailing, setEmailing] = useState(false);
+  const [emailResult, setEmailResult] = useState("");
+  async function emailParents() {
+    if (
+      !window.confirm(
+        t(
+          "Dërgo email prindërve të të gjithë nxënësve me fatura të vonuara? Prindërit që kanë marrë email në 20 orët e fundit kapërcehen.",
+        ),
+      )
+    )
+      return;
+    setEmailing(true);
+    setError("");
+    setEmailResult("");
+    try {
+      const r = await api("/notifications/unpaid", {
+        method: "POST",
+        body: JSON.stringify({ overdueOnly: true }),
+      });
+      setEmailResult(
+        `${t("U dërguan:")} ${r.sent} · ${t("Dështuan:")} ${r.failed} · ${t("Të kapërcyer:")} ${r.skipped} · ${t("Pa email:")} ${r.noEmail}`,
+      );
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setEmailing(false);
+    }
+  }
   const [tab, setTab] = useState(
     reminders.upcoming.total ? "upcoming" : "overdue",
   );
@@ -58,7 +86,22 @@ export default function PaymentReminders({ reminders, refresh }) {
             )}
           </p>
         </div>
+        {canEmail && (
+          <button
+            className="secondary"
+            disabled={emailing}
+            onClick={emailParents}
+          >
+            <Mail size={16} aria-hidden="true" />{" "}
+            {emailing ? t("Duke dërguar…") : t("Email prindërve (të vonuara)")}
+          </button>
+        )}
       </div>
+      {emailResult && (
+        <div className="success" role="status">
+          {emailResult}
+        </div>
+      )}
       <div className="reminder-filters" aria-label={t("Filtro afatet")}>
         <button
           className="secondary"

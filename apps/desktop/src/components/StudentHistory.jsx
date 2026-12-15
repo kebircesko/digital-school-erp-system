@@ -1,3 +1,4 @@
+import StudentExtras from "./StudentExtras";
 import { t, tm } from "../services/i18n.js";
 import { useEffect, useState } from "react";
 import { useDialog } from "../hooks/useDialog";
@@ -18,6 +19,7 @@ export default function StudentHistory({
   createInvoice,
   canManageTasks = false,
   canManageEnrollments = false,
+  role,
 }) {
   const [invoice, setInvoice] = useState(null);
   const [revision, setRevision] = useState(0);
@@ -105,6 +107,7 @@ export default function StudentHistory({
                 <dd>{student.parentPhone}</dd>
               </div>
             </dl>
+            <StudentExtras student={student} role={role} />
             <div className="student-profile-actions">
               {createInvoice && (
                 <button className="primary" onClick={createInvoice}>

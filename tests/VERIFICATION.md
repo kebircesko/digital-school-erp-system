@@ -150,9 +150,9 @@ grupit. Nuk u ndryshuan skema apo të dhënat e shkollës.
   origjinale PDF. Printer fizik nuk u përdor.
 
 Përsëritja: `npm run build`, pastaj
-`BILLING_ELECTRON_TEST=1 node scripts/test-billing.mjs` në një mjedis me Chrome
-dhe ekran për Electron. Pamjet ruhen te `output/billing-preview/`. Databaza e
-shkollës nuk preket.
+`BILLING_ELECTRON_TEST=1 npm run test:billing` në një mjedis me Chrome dhe ekran
+për Electron. Pamjet ruhen te `output/billing-preview/`. Databaza e shkollës nuk
+preket.
 
 ## Sugjerime direkte për nxënësit — 29 tetor 2026
 

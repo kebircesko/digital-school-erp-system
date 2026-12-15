@@ -187,6 +187,7 @@ export default function DashboardPage({
                 <PaymentReminders
                   reminders={data.financial.reminders}
                   refresh={load}
+                  canEmail={user.role === "ADMIN"}
                 />
               )}
             </>

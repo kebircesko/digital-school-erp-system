@@ -11,3 +11,11 @@ release/
 .local/
 
 tests/artifacts/
+
+# Output i gjeneruar nga skriptet/testet (mos e commit-o)
+output/
+outputs/
+__pycache__/
+*.pyc
+tests/last-*.txt
+tests/screenshots/

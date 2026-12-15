@@ -3538,6 +3538,13 @@ button.secondary[aria-pressed="true"]:hover:not(:disabled) {
 .chatbot-note {
   text-align: center;
 }
+.chatbot-privacy {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: var(--muted, #6b7280);
+  border-bottom: 1px solid var(--border);
+}
 .chatbot-setup {
   padding: 12px;
   border: 1px solid var(--border);
@@ -3564,4 +3571,116 @@ button.secondary[aria-pressed="true"]:hover:not(:disabled) {
     --modal-padding: 16px;
     gap: 10px;
   }
+}
+
+/* --- Orari javor --- */
+.schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(130px, 1fr));
+  gap: 10px;
+  overflow-x: auto;
+}
+.schedule-day {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  min-height: 160px;
+}
+.schedule-day.today {
+  border-color: var(--accent-hover);
+  box-shadow: 0 0 0 1px var(--accent-hover);
+}
+.schedule-day h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.schedule-item {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 13px;
+}
+.schedule-item small,
+.schedule-empty,
+.muted {
+  color: var(--muted);
+}
+
+/* --- Notat --- */
+.grades-page .panel,
+.grades-page .toolbar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+.grades-page .form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.grades-page label {
+  display: grid;
+  gap: 4px;
+}
+.grades-page td input {
+  width: 90px;
+}
+
+/* --- Profili i nxënësit: notat dhe njoftimet --- */
+.student-extras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin: 12px 0;
+}
+.student-extras h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+.student-extras table {
+  width: 100%;
+  font-size: 13px;
+}
+.notification-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* --- Llogaria ime --- */
+.account-settings form,
+.account-2fa {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.account-settings h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+}
+.account-qr {
+  background: #fff;
+  padding: 8px;
+  border-radius: 8px;
+  justify-self: start;
+}
+.audit-details {
+  font-size: 12px;
+  color: var(--muted);
+  max-width: 360px;
 }

@@ -47,6 +47,11 @@ export async function desktopSmoke(credentials) {
     await modal.getByLabel("Data e lindjes").fill("2014-01-15");
     await modal.getByLabel("Emri i prindit / kujdestarit").fill("Prind UI");
     await modal.getByLabel("Telefoni i prindit").fill("+383 44000000");
+    await modal
+      .getByLabel("Email-i i prindit (për njoftime)")
+      .fill("prind.ui@test.invalid");
+    // Që nga rrjedha e regjistrimit me grup, forma e re e ka këtë opsion aktiv.
+    await modal.getByLabel("Vazhdo me grupin dhe faturën e parë").uncheck();
     await modal.getByRole("button", { name: "Ruaj nxënësin" }).click();
     await page.getByText("Nxënës UI Sintetik", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Ndrysho të dhënat" }).click();

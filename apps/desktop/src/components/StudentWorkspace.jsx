@@ -111,6 +111,7 @@ function StudentProfile({ id, user, close }) {
   return (
     <StudentHistory
       canManageTasks={user.role === "ADMIN"}
+      role={user.role}
       canManageEnrollments={user.role !== "INSTRUCTOR"}
       key={`${id}:${revision}`}
       id={id}

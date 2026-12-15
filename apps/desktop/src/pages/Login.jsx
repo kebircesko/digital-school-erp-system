@@ -10,7 +10,9 @@ export default function Login({ onLogin, message }) {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [server, setServer] = useState(getApiUrl()),
-    [serverNotice, setServerNotice] = useState("");
+    [serverNotice, setServerNotice] = useState(""),
+    [code, setCode] = useState(""),
+    [needsCode, setNeedsCode] = useState(false);
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
@@ -21,8 +23,13 @@ export default function Login({ onLogin, message }) {
         body: JSON.stringify({
           email,
           password,
+          ...(needsCode ? { code } : {}),
         }),
       });
+      if (result.twoFactorRequired) {
+        setNeedsCode(true);
+        return;
+      }
       setToken(result.token);
       onLogin(result.user);
     } catch (e) {
@@ -67,7 +74,11 @@ export default function Login({ onLogin, message }) {
                 autoComplete="username"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setNeedsCode(false);
+                  setCode("");
+                }}
                 placeholder="emri@shkolla.com"
               />
             </label>
@@ -82,6 +93,25 @@ export default function Login({ onLogin, message }) {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </label>
+            {needsCode && (
+              <label>
+                {t("Kodi i verifikimit (2FA)")}
+                <input
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  required
+                  autoFocus
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="123456"
+                />
+                <small>
+                  {t("Shkruani kodin 6-shifror nga aplikacioni autentifikues.")}
+                </small>
+              </label>
+            )}
             {(error || message) && (
               <div className="error" role="alert">
                 {tm(error || message)}

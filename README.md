@@ -108,7 +108,10 @@ lexohen nga `SCHOOL_*` në ambientin e API-së.
 | Borxhet      | Nxënësit me detyrime, faturat e papaguara dhe filtra muaj/kurs/grup                                   |
 | Raportet     | Ditore/mujore/vjetore, kurs/grup/metodë, eksport Excel/PDF                                            |
 | Përdoruesit  | Krijim/ndryshim, role, aktivizim/çaktivizim dhe fjalëkalime                                           |
-| Historiku    | Audit log i veprimeve dhe punëve automatike                                                           |
+| Historiku    | Audit log i veprimeve dhe punëve automatike, me detaje (shuma, metoda, arsyeja, fushat e ndryshuara)  |
+| Notat        | Vlerësime për grup (titull, datë, pikë/maksimum); instruktori vetëm për grupet e veta                 |
+| Orari        | Orari javor nga ditët dhe ora e grupeve aktive, me filtër sipas instruktorit                          |
+| Njoftimet    | Email prindërve për faturat e papaguara dhe vijueshmërinë mujore; dërgim masiv për borxhet e vonuara  |
 | Backup       | Kopje manuale/automatike të enkriptuara, shkarkim dhe komandë rikthimi                                |
 
 ## Rolet dhe siguria
@@ -128,6 +131,15 @@ ruajtjen lokale; gabimet e rrjetit lejojnë riprovim pa fshirë sesionin. Logout
 dhe ndryshimi i fjalëkalimit/rolit/statusit revokojnë sesionet. Administratori i
 fundit aktiv nuk mund të çaktivizohet ose të humbasë rolin. Një instruktor me
 grupe aktive duhet zëvendësuar para çaktivizimit.
+
+Pas 5 kyçjeve të dështuara llogaria bllokohet 15 minuta. Çdo përdorues mund ta
+ndryshojë fjalëkalimin te **Llogaria ime** (ikona e çelësit poshtë majtas) dhe
+të aktivizojë verifikimin me dy hapa (TOTP: Google/Microsoft Authenticator).
+Nëse dikush humb telefonin, administratori përdor "Rivendos 2FA" te Përdoruesit.
+
+Asistenti AI (Groq) nuk merr rezultate nga databaza: përgjigjet me emra/shuma
+zëvendësohen në historikun që i dërgohet modelit, dhe telefonat/email-at fshihen
+automatikisht. `CHATBOT_ENABLED=false` e çaktivizon plotësisht.
 
 API-ja përdor validim strikt, Helmet, rate limiting dhe CORS të kufizuar.
 Electron përdor sandbox, context isolation dhe nuk ekspozon Node.js në renderer.
@@ -197,9 +209,13 @@ revokohen pas rikthimit. Nuk janë dump i konfigurimit të cluster-it PostgreSQL
 
 Backup automatik: çdo ditë në 02:00 Europe/Tirane dhe në nisje kur mungon kopja
 e asaj dite. Kërkon server aktiv dhe `BACKUP_KEY`. `AUTO_BACKUP=false` e
-çaktivizon. Skedarët ruhen në `BACKUP_DIR`; në prodhim vendosni volum persistent
-dhe kopjoni kopjet në një vend tjetër. Ruajtja është pa fshirje automatike;
-operatori administron retention-in.
+çaktivizon. Skedarët ruhen në `BACKUP_DIR`; në prodhim vendosni volum
+persistent.
+
+- `BACKUP_COPY_DIR`: dosje e dytë ku çdo backup kopjohet automatikisht (disk i
+  jashtëm, NAS ose dosje e sinkronizuar me cloud). Kopjet janë të enkriptuara.
+- `BACKUP_RETENTION` (parazgjedhur 30): sa backup-e mbahen lokalisht në
+  `BACKUP_DIR`; më të vjetrat fshihen. Kopjet në `BACKUP_COPY_DIR` nuk fshihen.
 
 Për rikthim, ndaleni API-në dhe punoni në mirëmbajtje. Me të njëjtën
 skemë/migrime dhe të njëjtin çelës:
@@ -224,10 +240,16 @@ ekzekutohet nga nisja normale ose `db:seed`; përsëritja nuk shton dublikata.
 Kontaktet janë fiktive. Përmbledhja ruhet në `.local/demo/`.
 
 ```bash
+npm run lint
 npm test
 npm run test:erp
+npm run test:billing
 npm run test:desktop
 ```
+
+CI (`.github/workflows/ci.yml`) ekzekuton formatimin, lint-in, `npm test` dhe
+`test:erp` në çdo push në `main` dhe çdo pull request. Lista e skripteve është
+te [scripts/README.md](scripts/README.md).
 
 `test:erp`: PostgreSQL i vërtetë i përkohshëm në 55439, NestJS në 3109, të dhëna
 sintetike. Teston CRUD, rolet, mbivendosjen/kapacitetin, transfertat, faturimin
@@ -239,6 +261,25 @@ shkollës.
 REST → PostgreSQL, ruajtjen Excel dhe shikuesin PDF. Rikthen build-in standard
 pas testimit. Pamjet ruhen në `tests/screenshots/`; rezultatet në
 [tests/VERIFICATION.md](tests/VERIFICATION.md).
+
+## Email-i për njoftimet
+
+Njoftimet për prindërit dërgohen me SMTP. Vendosni në server:
+
+```bash
+SMTP_HOST=smtp.shembull.com
+SMTP_PORT=587
+SMTP_SECURE=false        # true për portin 465
+SMTP_USER=njoftime@shkolla.com
+SMTP_PASS=...
+SMTP_FROM="Shkolla Digjitale <njoftime@shkolla.com>"
+SCHOOL_NAME="Shkolla Digjitale Prizren"   # opsional
+```
+
+Pa këto, butonat e email-it tregojnë që email-i nuk është konfiguruar. Email-i i
+prindit shtohet te forma e nxënësit. I njëjti njoftim nuk dërgohet dy herë
+brenda 20 orëve në dërgimin masiv. Çdo dërgim ruhet në historikun e nxënësit dhe
+në audit log.
 
 ## Serveri qendror dhe HTTPS
 
@@ -331,13 +372,15 @@ Per pc tjeter Lidhja është aktive dhe u verifikua: Në laptopin tjetër:
    Kompjuteri yt dhe serveri duhet të qëndrojnë ndezur. Adresa është e
    përkohshme dhe ndryshon kur tuneli riniset.
 
-Edhe kjo pjesa bon:
-lidhja nga PC me Wi-Fi tjetër është përgatitur, por lidhja e përkohshme aktualisht nuk është aktive.
+Edhe kjo pjesa bon: lidhja nga PC me Wi-Fi tjetër është përgatitur, por lidhja e
+përkohshme aktualisht nuk është aktive.
 
 Për ta provuar:
+
 1. Në PC kryesor mbaje serverin aktiv.
-2. Hape një terminal në projekt dhe ekzekuto:
-node scripts/remote-preview.mjs start
+2. Hape një terminal në projekt dhe ekzekuto: node scripts/remote-preview.mjs
+   start
 3. Komanda ta jep një adresë HTTPS.
-4. Në PC tjetër instalo aplikacionin, hape Konfigurimi i serverit, vendose atë adresë dhe kliko Ruaj adresën.
+4. Në PC tjetër instalo aplikacionin, hape Konfigurimi i serverit, vendose atë
+   adresë dhe kliko Ruaj adresën.
 5. Kyçu me llogarinë ekzistuese.

@@ -229,7 +229,9 @@ let InvoicesController = class InvoicesController {
         where: { id },
         data: { status: "VOID", voidReason: dto.reason },
       });
-      await (0, finance_1.audit)(tx, req.user.id, "INVOICE_VOID", id);
+      await (0, finance_1.audit)(tx, req.user.id, "INVOICE_VOID", id, {
+        reason: dto.reason,
+      });
       return result;
     });
   }

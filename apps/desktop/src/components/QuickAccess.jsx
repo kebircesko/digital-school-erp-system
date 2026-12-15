@@ -5,7 +5,7 @@ import { api } from "../services/api";
 import { StudentWorkspaceContext } from "./StudentLink";
 import StudentModal from "./StudentModal";
 import { InvoiceDialog, NewInvoiceDialog } from "./InvoiceDialog";
-import { PaymentEditor } from "../pages/Finance";
+import { PaymentEditor } from "./PaymentEditor";
 export default function QuickAccess({ user, navigate, showSearch = true }) {
   const openStudent = useContext(StudentWorkspaceContext);
   const [search, setSearch] = useState("");

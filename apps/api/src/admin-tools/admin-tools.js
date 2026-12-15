@@ -392,7 +392,11 @@ class AdminToolsController {
           notes: dto.notes.trim(),
         },
       });
-      await audit(tx, req.user.id, "CASH_CLOSE", closure.id);
+      await audit(tx, req.user.id, "CASH_CLOSE", closure.id, {
+        day: dto.day,
+        revision: closure.revision,
+        difference: difference.toFixed(2),
+      });
       return closure;
     });
   }

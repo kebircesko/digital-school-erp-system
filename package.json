@@ -20,12 +20,19 @@
     "test:desktop": "node scripts/test-desktop.mjs",
     "format": "prettier --write .",
     "dev:local": "node scripts/dev-local.mjs",
-    "test:erp": "node scripts/test-erp.mjs",
-    "format:check": "prettier --check ."
+    "test:erp": "npm run build && node scripts/integration.mjs --erp",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "test:billing": "npm run build && node scripts/integration.mjs --erp --billing"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "concurrently": "^9.2.1",
     "embedded-postgres": "18.4.0-beta.17",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
     "playwright": "^1.64.0",
     "prettier": "^3.9.9"
   },

@@ -86,6 +86,36 @@ const actions = {
   get USER_UPDATE() {
     return t("Ndryshim përdoruesi");
   },
+  get LOGIN_FAILED() {
+    return t("Kyçje e dështuar");
+  },
+  get LOGIN_LOCKED() {
+    return t("Llogaria u bllokua");
+  },
+  get PASSWORD_CHANGE() {
+    return t("Ndryshim fjalëkalimi");
+  },
+  get "2FA_ENABLE"() {
+    return t("Aktivizim 2FA");
+  },
+  get "2FA_DISABLE"() {
+    return t("Çaktivizim 2FA");
+  },
+  get GRADE_CREATE() {
+    return t("Regjistrim notash");
+  },
+  get GRADE_DELETE() {
+    return t("Fshirje note");
+  },
+  get NOTIFY_INVOICES() {
+    return t("Email për faturat");
+  },
+  get NOTIFY_ATTENDANCE() {
+    return t("Email për vijueshmërinë");
+  },
+  get NOTIFY_BATCH() {
+    return t("Email-e masive për borxhet");
+  },
   get BACKUP_CREATE() {
     return t("Krijim kopjeje rezervë");
   },
@@ -190,7 +220,13 @@ export default function Admin({ kind }) {
             <thead>
               <tr>
                 {(kind === "audit"
-                  ? [t("Data"), t("Përdoruesi"), t("Veprimi"), t("Regjistrimi")]
+                  ? [
+                      t("Data"),
+                      t("Përdoruesi"),
+                      t("Veprimi"),
+                      t("Regjistrimi"),
+                      t("Detajet"),
+                    ]
                   : [t("Data"), t("Skedari"), t("Madhësia"), t("Veprimi")]
                 ).map((label) => (
                   <th key={label}>{label}</th>
@@ -206,6 +242,16 @@ export default function Admin({ kind }) {
                       <td>{r.user?.name ?? t("Sistemi automatik")}</td>
                       <td>{actions[r.action] ?? r.action}</td>
                       <td>{r.entityId ?? "—"}</td>
+                      <td className="audit-details">
+                        {r.details
+                          ? Object.entries(r.details)
+                              .map(
+                                ([key, value]) =>
+                                  `${key}: ${Array.isArray(value) ? value.join(", ") || "—" : value}`,
+                              )
+                              .join(" · ")
+                          : "—"}
+                      </td>
                     </>
                   ) : (
                     <>

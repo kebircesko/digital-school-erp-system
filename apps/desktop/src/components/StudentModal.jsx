@@ -13,6 +13,7 @@ const empty = {
   birthDate: "",
   parentName: "",
   parentPhone: "",
+  parentEmail: "",
   address: "",
   notes: "",
   status: "ACTIVE",
@@ -49,6 +50,7 @@ export default function StudentModal({
             birthDate: student.birthDate.slice(0, 10),
             parentName: student.parentName,
             parentPhone: student.parentPhone,
+            parentEmail: student.parentEmail ?? "",
             address: student.address ?? "",
             notes: student.notes ?? "",
             status: student.status,
@@ -214,6 +216,13 @@ export default function StudentModal({
                 </label>
                 {field("parentName", t("Emri i prindit / kujdestarit"))}
                 {field("parentPhone", t("Telefoni i prindit"), "tel", true, 30)}
+                {field(
+                  "parentEmail",
+                  t("Email-i i prindit (për njoftime)"),
+                  "email",
+                  false,
+                  254,
+                )}
                 <div className="full">
                   {field("address", t("Adresa"), "text", false, 300)}
                 </div>

@@ -53,7 +53,7 @@ export async function erpChecks({
   await request("/courses?status=PAID", "GET", undefined, admin, 400);
   await request("/groups?status=invalid", "GET", undefined, admin, 400);
   const course = await request("/courses", "POST", courseBody, admin, 201);
-  const changed = await request(
+  await request(
     "/courses/" + course.id,
     "PATCH",
     { ...courseBody, version: 1 },

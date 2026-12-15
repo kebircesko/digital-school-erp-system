@@ -24,6 +24,7 @@ class StudentDto {
   birthDate;
   parentName;
   parentPhone;
+  parentEmail;
   address;
   notes;
   status;
@@ -98,6 +99,20 @@ tslib_1.__decorate(
   ],
   StudentDto.prototype,
   "parentPhone",
+  void 0,
+);
+tslib_1.__decorate(
+  [
+    // Opsional: bosh ose një email i vlefshëm.
+    (0, class_validator_1.ValidateIf)(
+      (o) => o.parentEmail != null && o.parentEmail !== "",
+    ),
+    (0, class_validator_1.IsEmail)(),
+    (0, class_validator_1.MaxLength)(254),
+    tslib_1.__metadata("design:type", String),
+  ],
+  StudentDto.prototype,
+  "parentEmail",
   void 0,
 );
 tslib_1.__decorate(
@@ -286,6 +301,7 @@ function data(dto) {
     birthDate,
     parentName: dto.parentName,
     parentPhone: dto.parentPhone,
+    parentEmail: dto.parentEmail?.trim().toLowerCase() || null,
     address: dto.address ?? null,
     notes: dto.notes ?? null,
     status: dto.status,

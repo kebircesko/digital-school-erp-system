@@ -1,5 +1,5 @@
 "use strict";
-var _a, _b, _c, _d, _e;
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthController =
   exports.AuthGuard =
@@ -13,11 +13,15 @@ const class_validator_1 = require("class-validator");
 const node_crypto_1 = require("node:crypto");
 const prisma_service_1 = require("../common/prisma.service");
 const password_1 = require("./password");
+const totp_1 = require("./totp");
+const MAX_FAILED_LOGINS = 5;
+const LOCK_MINUTES = 15;
 const Roles = (...roles) => (0, common_1.SetMetadata)("roles", roles);
 exports.Roles = Roles;
 class LoginDto {
   email;
   password;
+  code;
 }
 exports.LoginDto = LoginDto;
 tslib_1.__decorate(
@@ -41,6 +45,74 @@ tslib_1.__decorate(
   "password",
   void 0,
 );
+tslib_1.__decorate(
+  [
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.Matches)(/^\d{6}$/),
+    tslib_1.__metadata("design:type", String),
+  ],
+  LoginDto.prototype,
+  "code",
+  void 0,
+);
+class PasswordDto {
+  currentPassword;
+  newPassword;
+}
+exports.PasswordDto = PasswordDto;
+tslib_1.__decorate(
+  [
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(128),
+    tslib_1.__metadata("design:type", String),
+  ],
+  PasswordDto.prototype,
+  "currentPassword",
+  void 0,
+);
+tslib_1.__decorate(
+  [
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MinLength)(12),
+    (0, class_validator_1.MaxLength)(128),
+    tslib_1.__metadata("design:type", String),
+  ],
+  PasswordDto.prototype,
+  "newPassword",
+  void 0,
+);
+class TotpDto {
+  code;
+  password;
+}
+exports.TotpDto = TotpDto;
+tslib_1.__decorate(
+  [
+    (0, class_validator_1.Matches)(/^\d{6}$/),
+    tslib_1.__metadata("design:type", String),
+  ],
+  TotpDto.prototype,
+  "code",
+  void 0,
+);
+tslib_1.__decorate(
+  [
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(128),
+    tslib_1.__metadata("design:type", String),
+  ],
+  TotpDto.prototype,
+  "password",
+  void 0,
+);
+const publicUser = (user) => ({
+  id: user.id,
+  email: user.email,
+  name: user.name,
+  role: user.role,
+  twoFactorEnabled: user.totpEnabled,
+});
 const dummyHash = (0, password_1.hashPassword)(
   (0, node_crypto_1.randomBytes)(32).toString("hex"),
 );
@@ -103,14 +175,32 @@ let AuthController = class AuthController {
     const user = await this.db.user.findUnique({
       where: { email: dto.email.trim().toLowerCase() },
     });
+    const now = new Date();
+    if (user?.lockedUntil && user.lockedUntil > now) {
+      const minutes = Math.ceil((user.lockedUntil - now) / 60000);
+      throw new common_1.UnauthorizedException(
+        `Llogaria është bllokuar përkohësisht pas shumë tentimeve. Provoni pas ${minutes} min.`,
+      );
+    }
     const valid = (0, password_1.verifyPassword)(
       dto.password,
       user?.passwordHash ?? dummyHash,
     );
-    if (!user || !user.active || !valid)
+    if (!user || !user.active || !valid) {
+      if (user) await this.failed(user);
       throw new common_1.UnauthorizedException(
         "Emaili ose fjalëkalimi është i pasaktë.",
       );
+    }
+    if (user.totpEnabled) {
+      if (!dto.code) return { twoFactorRequired: true };
+      if (!(0, totp_1.verifyTotp)(user.totpSecret, dto.code)) {
+        await this.failed(user);
+        throw new common_1.UnauthorizedException(
+          "Kodi i verifikimit (2FA) është i pasaktë.",
+        );
+      }
+    }
     const token = (0, node_crypto_1.randomBytes)(32).toString("hex");
     const expiresAt = new Date(Date.now() + 8 * 60 * 60 * 1000);
     await this.db.$transaction(async (tx) => {
@@ -122,22 +212,121 @@ let AuthController = class AuthController {
           expiresAt,
         },
       });
+      await tx.user.update({
+        where: { id: user.id },
+        data: { failedLogins: 0, lockedUntil: null },
+      });
       await tx.auditLog.create({ data: { userId: user.id, action: "LOGIN" } });
     });
-    return {
-      token,
-      expiresAt,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      },
-    };
+    return { token, expiresAt, user: publicUser(user) };
+  }
+  async failed(user) {
+    const failedLogins = user.failedLogins + 1;
+    const lock = failedLogins >= MAX_FAILED_LOGINS;
+    await this.db.$transaction([
+      this.db.user.update({
+        where: { id: user.id },
+        data: {
+          failedLogins: lock ? 0 : failedLogins,
+          lockedUntil: lock
+            ? new Date(Date.now() + LOCK_MINUTES * 60000)
+            : undefined,
+        },
+      }),
+      this.db.auditLog.create({
+        data: {
+          userId: user.id,
+          action: lock ? "LOGIN_LOCKED" : "LOGIN_FAILED",
+        },
+      }),
+    ]);
   }
   me(req) {
-    const { id, email, name, role } = req.user;
-    return { id, email, name, role };
+    return publicUser(req.user);
+  }
+  async changePassword(dto, req) {
+    if (
+      !(0, password_1.verifyPassword)(
+        dto.currentPassword,
+        req.user.passwordHash,
+      )
+    )
+      throw new common_1.BadRequestException(
+        "Fjalëkalimi aktual është i pasaktë.",
+      );
+    if (dto.currentPassword === dto.newPassword)
+      throw new common_1.BadRequestException(
+        "Fjalëkalimi i ri duhet të jetë i ndryshëm nga i vjetri.",
+      );
+    await this.db.$transaction([
+      this.db.user.update({
+        where: { id: req.user.id },
+        data: {
+          passwordHash: (0, password_1.hashPassword)(dto.newPassword),
+          passwordChangedAt: new Date(),
+        },
+      }),
+      // Çkyç sesionet e tjera (p.sh. në kompjuterë të tjerë).
+      this.db.session.deleteMany({
+        where: { userId: req.user.id, id: { not: req.session.id } },
+      }),
+      this.db.auditLog.create({
+        data: {
+          userId: req.user.id,
+          action: "PASSWORD_CHANGE",
+          entityId: req.user.id,
+        },
+      }),
+    ]);
+    return { message: "Fjalëkalimi u ndryshua." };
+  }
+  async setupTotp(req) {
+    if (req.user.totpEnabled)
+      throw new common_1.BadRequestException("2FA është tashmë aktiv.");
+    const secret = (0, totp_1.generateSecret)();
+    await this.db.user.update({
+      where: { id: req.user.id },
+      data: { totpSecret: secret },
+    });
+    return { secret, uri: (0, totp_1.otpauthUri)(secret, req.user.email) };
+  }
+  async enableTotp(dto, req) {
+    const user = await this.db.user.findUnique({ where: { id: req.user.id } });
+    if (!user.totpSecret || !(0, totp_1.verifyTotp)(user.totpSecret, dto.code))
+      throw new common_1.BadRequestException(
+        "Kodi i verifikimit është i pasaktë.",
+      );
+    await this.db.$transaction([
+      this.db.user.update({
+        where: { id: user.id },
+        data: { totpEnabled: true },
+      }),
+      this.db.auditLog.create({
+        data: { userId: user.id, action: "2FA_ENABLE", entityId: user.id },
+      }),
+    ]);
+    return { twoFactorEnabled: true };
+  }
+  async disableTotp(dto, req) {
+    const user = await this.db.user.findUnique({ where: { id: req.user.id } });
+    if (
+      !user.totpEnabled ||
+      !(0, password_1.verifyPassword)(dto.password ?? "", user.passwordHash) ||
+      !(0, totp_1.verifyTotp)(user.totpSecret, dto.code)
+    )
+      throw new common_1.BadRequestException(
+        "Fjalëkalimi ose kodi i verifikimit është i pasaktë.",
+      );
+    await this.db.$transaction([
+      this.db.user.update({
+        where: { id: user.id },
+        data: { totpEnabled: false, totpSecret: null },
+      }),
+      this.db.auditLog.create({
+        data: { userId: user.id, action: "2FA_DISABLE", entityId: user.id },
+      }),
+    ]);
+    return { twoFactorEnabled: false };
   }
   async logout(req) {
     await this.db.$transaction([
@@ -168,12 +357,7 @@ tslib_1.__decorate(
     (0, common_1.Get)("me"),
     tslib_1.__param(0, (0, common_1.Req)()),
     tslib_1.__metadata("design:type", Function),
-    tslib_1.__metadata("design:paramtypes", [
-      typeof (_d = typeof AuthRequest !== "undefined" && AuthRequest) ===
-      "function"
-        ? _d
-        : Object,
-    ]),
+    tslib_1.__metadata("design:paramtypes", [Object]),
     tslib_1.__metadata("design:returntype", void 0),
   ],
   AuthController.prototype,
@@ -185,16 +369,62 @@ tslib_1.__decorate(
     (0, common_1.Post)("logout"),
     tslib_1.__param(0, (0, common_1.Req)()),
     tslib_1.__metadata("design:type", Function),
-    tslib_1.__metadata("design:paramtypes", [
-      typeof (_e = typeof AuthRequest !== "undefined" && AuthRequest) ===
-      "function"
-        ? _e
-        : Object,
-    ]),
+    tslib_1.__metadata("design:paramtypes", [Object]),
     tslib_1.__metadata("design:returntype", Promise),
   ],
   AuthController.prototype,
   "logout",
+  null,
+);
+tslib_1.__decorate(
+  [
+    (0, common_1.Post)("password"),
+    tslib_1.__param(0, (0, common_1.Body)()),
+    tslib_1.__param(1, (0, common_1.Req)()),
+    tslib_1.__metadata("design:paramtypes", [PasswordDto, Object]),
+    tslib_1.__metadata("design:type", Function),
+    tslib_1.__metadata("design:returntype", Promise),
+  ],
+  AuthController.prototype,
+  "changePassword",
+  null,
+);
+tslib_1.__decorate(
+  [
+    (0, common_1.Post)("2fa/setup"),
+    tslib_1.__param(0, (0, common_1.Req)()),
+    tslib_1.__metadata("design:paramtypes", [Object]),
+    tslib_1.__metadata("design:type", Function),
+    tslib_1.__metadata("design:returntype", Promise),
+  ],
+  AuthController.prototype,
+  "setupTotp",
+  null,
+);
+tslib_1.__decorate(
+  [
+    (0, common_1.Post)("2fa/enable"),
+    tslib_1.__param(0, (0, common_1.Body)()),
+    tslib_1.__param(1, (0, common_1.Req)()),
+    tslib_1.__metadata("design:paramtypes", [TotpDto, Object]),
+    tslib_1.__metadata("design:type", Function),
+    tslib_1.__metadata("design:returntype", Promise),
+  ],
+  AuthController.prototype,
+  "enableTotp",
+  null,
+);
+tslib_1.__decorate(
+  [
+    (0, common_1.Post)("2fa/disable"),
+    tslib_1.__param(0, (0, common_1.Body)()),
+    tslib_1.__param(1, (0, common_1.Req)()),
+    tslib_1.__metadata("design:paramtypes", [TotpDto, Object]),
+    tslib_1.__metadata("design:type", Function),
+    tslib_1.__metadata("design:returntype", Promise),
+  ],
+  AuthController.prototype,
+  "disableTotp",
   null,
 );
 exports.AuthController = AuthController = tslib_1.__decorate(

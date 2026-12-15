@@ -21,6 +21,8 @@ exports.tables = [
   "paymentAllocation",
   "adminTask",
   "cashClosure",
+  "grade",
+  "notification",
   "auditLog",
   "counter",
 ];
@@ -76,7 +78,8 @@ function decrypt(data, key) {
       maxOutputLength: 512 * 1024 * 1024,
     }).toString(),
   );
-  for (const table of ["adminTask", "cashClosure"])
+  // Backup-et e vjetra nuk i kanë tabelat më të reja.
+  for (const table of ["adminTask", "cashClosure", "grade", "notification"])
     if (
       result.format === 1 &&
       result.records &&
@@ -115,7 +118,9 @@ async function restore(db, backup) {
             ? { ...row, attendanceSnapshot: client_1.Prisma.DbNull }
             : table === "monthlyAttendance" && row.sourceCounts == null
               ? { ...row, sourceCounts: client_1.Prisma.DbNull }
-              : row,
+              : table === "auditLog" && row.details == null
+                ? { ...row, details: client_1.Prisma.DbNull }
+                : row,
         );
         if (table === "enrollment") {
           await tx.enrollment.createMany({
