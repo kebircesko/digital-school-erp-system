@@ -204,6 +204,10 @@ model Invoice {
   attendanceSnapshot Json?
   createdAt          DateTime            @default(now())
   allocations        PaymentAllocation[]
+  // Kujtesat automatike: kur u kujtua para afatit dhe sa herë pas afatit.
+  remindedUpcomingAt DateTime?
+  overdueReminders   Int                 @default(0)
+  lastReminderAt     DateTime?
 
   @@unique([studentId, courseId, period])
   @@index([period, status])
@@ -355,4 +359,12 @@ model Notification {
   createdAt DateTime           @default(now())
 
   @@index([studentId, createdAt])
+}
+
+// Cilësimet e aplikacionit që i ndryshon administratori (p.sh. kujtesat automatike).
+model AppSetting {
+  key         String   @id
+  value       Json
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
 }

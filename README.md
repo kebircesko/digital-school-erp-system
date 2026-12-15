@@ -288,6 +288,14 @@ prindit shtohet te forma e nxënësit. I njëjti njoftim nuk dërgohet dy herë
 brenda 20 orëve në dërgimin masiv. Çdo dërgim ruhet në historikun e nxënësit dhe
 në audit log.
 
+**Kujtesat automatike të pagesave.** Te Përmbledhja → Njoftimet e pagesave,
+administratori i aktivizon dhe cakton sa ditë para afatit dërgohet kujtesa, sa
+shpesh përsëritet pas afatit dhe sa herë gjithsej. Çdo ditë në 09:00 (ora e
+Kosovës) çdo prind merr një email me të gjitha faturat e hapura. Çdo faturë mban
+mend kur është kujtuar, kështu që ekzekutimi i dytë i së njëjtës ditë nuk e
+dërgon sërish; dështimet provohen të nesërmen. "Dërgo tani" e nis menjëherë.
+Kujtesat janë fikur derisa t'i aktivizojë administratori.
+
 ## Serveri qendror dhe HTTPS
 
 Për provë të përkohshme nga rrjete të ndryshme është përgatitur

@@ -8,6 +8,7 @@ import PaymentDeadline, { useSchoolDay } from "./PaymentDeadline";
 import { InvoiceDialog } from "./InvoiceDialog";
 import StudentLink from "./StudentLink";
 import WhatsAppReminder from "./WhatsAppReminder";
+import AutoReminders from "./AutoReminders";
 export default function PaymentReminders({ reminders, refresh, canEmail }) {
   const [emailing, setEmailing] = useState(false);
   const [emailResult, setEmailResult] = useState("");
@@ -99,6 +100,7 @@ export default function PaymentReminders({ reminders, refresh, canEmail }) {
           </button>
         )}
       </div>
+      <AutoReminders canEdit={canEmail} onSent={refresh} />
       {emailResult && (
         <div className="success" role="status">
           {emailResult}

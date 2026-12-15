@@ -375,3 +375,84 @@ kbd {
     display: none;
   }
 }
+
+/* --- Kujtesat automatike --- */
+.auto-reminders {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--soft);
+}
+.auto-reminders-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.auto-reminders-summary > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.auto-reminders-summary > div:first-of-type {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.auto-reminders-summary strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.auto-reminders-summary p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.auto-reminders small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.auto-reminders .auto-reminders-warning {
+  color: #b42318;
+}
+.auto-reminders-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.auto-reminders-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.auto-reminders-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.auto-reminders-fields label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.auto-reminders-fields small {
+  font-weight: 400;
+}
+.auto-reminders > .success,
+.auto-reminders > .error {
+  margin: 12px 0 0;
+}
+@media (max-width: 800px) {
+  .auto-reminders-summary {
+    flex-wrap: wrap;
+  }
+  .auto-reminders-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

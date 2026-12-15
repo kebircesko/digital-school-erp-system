@@ -12,6 +12,10 @@ const { AttendanceController } = require("./attendance/attendance");
 const { AdminToolsController } = require("./admin-tools/admin-tools");
 const { ChatbotController } = require("./chatbot/chatbot");
 const { NotificationsController } = require("./notifications/notifications");
+const {
+  ReminderController,
+  ReminderService,
+} = require("./notifications/reminders");
 const { GradesController } = require("./grades/grades");
 const payments_1 = require("./payments/payments");
 const reports_1 = require("./reports/reports");
@@ -69,6 +73,7 @@ exports.AppModule = AppModule = tslib_1.__decorate(
         AttendanceController,
         AdminToolsController,
         ChatbotController,
+        ReminderController,
         NotificationsController,
         GradesController,
         payments_1.PaymentsController,
@@ -82,6 +87,7 @@ exports.AppModule = AppModule = tslib_1.__decorate(
         invoices_1.InvoiceService,
         reports_1.ReportService,
         backups_1.BackupService,
+        ReminderService,
         { provide: core_1.APP_GUARD, useClass: throttler_1.ThrottlerGuard },
         { provide: core_1.APP_GUARD, useClass: auth_1.AuthGuard },
       ],

@@ -319,4 +319,6 @@ module.exports = {
   NotificationsController,
   invoiceMessage,
   attendanceMessage,
+  mailer,
+  SCHOOL,
 };

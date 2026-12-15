@@ -193,6 +193,12 @@ const actions = {
   get NOTIFY_BATCH() {
     return t("Email-e masive për borxhet");
   },
+  get REMINDER_SETTINGS() {
+    return t("Cilësime të kujtesave");
+  },
+  get REMINDERS_RUN() {
+    return t("Kujtesa automatike të pagesave");
+  },
   get BACKUP_CREATE() {
     return t("Krijim kopjeje rezervë");
   },

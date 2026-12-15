@@ -394,5 +394,108 @@ export async function securityGradesChecks({ request, db, smtp }) {
   assert.equal(typeof batch.sent, "number");
   ok();
 
+  // Kujtesat automatike: cilësimet vetëm nga admini; fatura e vonuar kujtohet
+  // një herë dhe ekzekutimi i dytë nuk e dërgon sërish.
+  const initial = await request(
+    "/notifications/reminders",
+    "GET",
+    undefined,
+    finance,
+  );
+  assert.equal(initial.settings.enabled, false);
+  assert.equal(initial.emailConfigured, true);
+  const reminderSettings = {
+    enabled: true,
+    daysBefore: 3,
+    repeatDays: 7,
+    maxOverdue: 3,
+  };
+  await request(
+    "/notifications/reminders",
+    "PATCH",
+    reminderSettings,
+    finance,
+    403,
+  );
+  await request(
+    "/notifications/reminders",
+    "PATCH",
+    { ...reminderSettings, repeatDays: 0 },
+    admin,
+    400,
+  );
+  await request(
+    "/notifications/reminders",
+    "PATCH",
+    reminderSettings,
+    admin,
+    200,
+  );
+  await request("/notifications/reminders/run", "POST", {}, finance, 403);
+  const open = await db.invoice.findFirst({
+    where: { status: { in: ["UNPAID", "PARTIAL"] } },
+    orderBy: { number: "asc" },
+  });
+  assert.ok(open, "an open invoice exists to remind");
+  await db.student.update({
+    where: { id: open.studentId },
+    data: { parentEmail: "kujtesa@test.invalid" },
+  });
+  const yesterday = new Date();
+  yesterday.setUTCHours(0, 0, 0, 0);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  await db.invoice.update({
+    where: { id: open.id },
+    data: {
+      dueDate: yesterday,
+      overdueReminders: 0,
+      lastReminderAt: null,
+      remindedUpcomingAt: null,
+    },
+  });
+  const before = smtp.messages.length;
+  const run = await request(
+    "/notifications/reminders/run",
+    "POST",
+    {},
+    admin,
+    201,
+  );
+  assert.ok(run.sent >= 1, "overdue reminder sent");
+  assert.equal(run.trigger, "MANUAL");
+  const reminderMail = smtp.messages
+    .slice(before)
+    .find((message) => message.to.includes("kujtesa@test.invalid"));
+  assert.ok(reminderMail, "reminder reached the SMTP server");
+  assert.match(reminderMail.data, /ka kaluar/);
+  assert.match(reminderMail.data, new RegExp(open.number));
+  const marked = await db.invoice.findUnique({ where: { id: open.id } });
+  assert.equal(marked.overdueReminders, 1);
+  assert.ok(marked.lastReminderAt);
+  const again = await request(
+    "/notifications/reminders/run",
+    "POST",
+    {},
+    admin,
+    201,
+  );
+  assert.equal(
+    smtp.messages
+      .slice(before)
+      .filter((message) => message.to.includes("kujtesa@test.invalid")).length,
+    1,
+    "second run does not resend the same reminder",
+  );
+  assert.equal(again.trigger, "MANUAL");
+  const reminderStatus = await request(
+    "/notifications/reminders",
+    "GET",
+    undefined,
+    finance,
+  );
+  assert.equal(reminderStatus.settings.enabled, true);
+  assert.equal(reminderStatus.lastRun.sent, again.sent);
+  ok();
+
   return checks;
 }

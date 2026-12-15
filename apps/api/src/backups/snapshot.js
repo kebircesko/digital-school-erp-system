@@ -25,6 +25,7 @@ exports.tables = [
   "notification",
   "auditLog",
   "counter",
+  "appSetting",
 ];
 async function snapshot(db) {
   return db.$transaction(
@@ -79,7 +80,13 @@ function decrypt(data, key) {
     }).toString(),
   );
   // Backup-et e vjetra nuk i kanë tabelat më të reja.
-  for (const table of ["adminTask", "cashClosure", "grade", "notification"])
+  for (const table of [
+    "adminTask",
+    "cashClosure",
+    "grade",
+    "notification",
+    "appSetting",
+  ])
     if (
       result.format === 1 &&
       result.records &&

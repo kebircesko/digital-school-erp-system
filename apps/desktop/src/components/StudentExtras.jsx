@@ -130,7 +130,13 @@ export default function StudentExtras({ student, role }) {
               {notifications.slice(0, 5).map((item) => (
                 <li key={item.id}>
                   {dateTime(item.createdAt)} ·{" "}
-                  {item.type === "INVOICES" ? t("Faturat") : t("Vijueshmëria")}{" "}
+                  {item.type === "INVOICES"
+                    ? t("Faturat")
+                    : item.type === "REMINDER_UPCOMING"
+                      ? t("Kujtesë para afatit")
+                      : item.type === "REMINDER_OVERDUE"
+                        ? t("Kujtesë për vonesë")
+                        : t("Vijueshmëria")}{" "}
                   · {item.status === "SENT" ? t("U dërgua") : t("Dështoi")}
                 </li>
               ))}
