@@ -1,6 +1,83 @@
-import { t, tm, getLocale } from "../services/i18n.js";
+import { t, tm } from "../services/i18n.js";
 import { useState, useEffect } from "react";
 import { api, download } from "../services/api";
+import { dateTime } from "../services/format";
+// Emra të lexueshëm për fushat e detajeve të audit-it.
+const detailLabels = {
+  get amount() {
+    return t("Shuma");
+  },
+  get method() {
+    return t("Metoda");
+  },
+  get number() {
+    return t("Numri");
+  },
+  get reason() {
+    return t("Arsyeja");
+  },
+  get period() {
+    return t("Periudha");
+  },
+  get day() {
+    return t("Dita");
+  },
+  get revision() {
+    return t("Rishikimi");
+  },
+  get difference() {
+    return t("Diferenca");
+  },
+  get changed() {
+    return t("Fushat e ndryshuara");
+  },
+  get passwordReset() {
+    return t("Fjalëkalim i ri");
+  },
+  get twoFactorReset() {
+    return t("2FA u rivendos");
+  },
+  get title() {
+    return t("Titulli");
+  },
+  get score() {
+    return t("Pikët");
+  },
+  get count() {
+    return t("Numri");
+  },
+  get status() {
+    return t("Statusi");
+  },
+  get recipient() {
+    return t("Marrësi");
+  },
+  get sent() {
+    return t("U dërguan");
+  },
+  get failed() {
+    return t("Dështuan");
+  },
+  get skipped() {
+    return t("Të kapërcyer");
+  },
+  get noEmail() {
+    return t("Pa email");
+  },
+};
+function detailValue(value) {
+  if (Array.isArray(value)) return value.length ? value.join(", ") : "—";
+  if (value === true) return t("Po");
+  if (value === false) return t("Jo");
+  return (
+    {
+      CASH: t("Para të gatshme"),
+      BANK: t("Bankë"),
+      SENT: t("U dërgua"),
+      FAILED: t("Dështoi"),
+    }[value] ?? value
+  );
+}
 const actions = {
   get TASK_CREATE() {
     return t("Krijim detyre");
@@ -236,18 +313,29 @@ export default function Admin({ kind }) {
             <tbody>
               {items.map((r) => (
                 <tr key={r.id ?? r.name}>
-                  <td>{new Date(r.createdAt).toLocaleString(getLocale())}</td>
+                  <td className="nowrap">{dateTime(r.createdAt)}</td>
                   {kind === "audit" ? (
                     <>
                       <td>{r.user?.name ?? t("Sistemi automatik")}</td>
                       <td>{actions[r.action] ?? r.action}</td>
-                      <td>{r.entityId ?? "—"}</td>
+                      <td>
+                        {r.entityId ? (
+                          <code className="entity-id" title={r.entityId}>
+                            {r.entityId.length > 20
+                              ? r.entityId.slice(0, 8) + "…"
+                              : r.entityId}
+                          </code>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                       <td className="audit-details">
                         {r.details
                           ? Object.entries(r.details)
+                              .filter(([key]) => !key.endsWith("Id"))
                               .map(
                                 ([key, value]) =>
-                                  `${key}: ${Array.isArray(value) ? value.join(", ") || "—" : value}`,
+                                  `${detailLabels[key] ?? key}: ${detailValue(value)}`,
                               )
                               .join(" · ")
                           : "—"}

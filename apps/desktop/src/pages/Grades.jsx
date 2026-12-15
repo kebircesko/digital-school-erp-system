@@ -98,7 +98,18 @@ export default function Grades({ user }) {
 
   return (
     <section className="page grades-page">
-      <div className="toolbar">
+      <div className="page-heading">
+        <div>
+          <span className="eyebrow">{t("MËSIMI")}</span>
+          <h1>{t("Notat")}</h1>
+          <p>
+            {t(
+              "Zgjidhni grupin, shkruani titullin e vlerësimit dhe pikët për secilin nxënës.",
+            )}
+          </p>
+        </div>
+      </div>
+      <div className="toolbar filter-bar">
         <label>
           {t("Grupi")}
           <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>

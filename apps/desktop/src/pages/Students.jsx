@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  History,
 } from "lucide-react";
 import { api } from "../services/api";
 import { date } from "../services/format";
@@ -341,9 +342,10 @@ export default function StudentsPage({
                       </StudentLink>
                       <button
                         title={t("Historiku i nxënësit")}
+                        aria-label={t("Historiku i nxënësit")}
                         onClick={() => setHistory(s)}
                       >
-                        {t("Historiku")}
+                        <History size={16} />
                       </button>
                       <button
                         title={

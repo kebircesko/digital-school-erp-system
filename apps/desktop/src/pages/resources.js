@@ -1,4 +1,6 @@
 import { t } from "../services/i18n.js";
+import { euro } from "../services/format";
+import { pill, capacity } from "../components/Pill";
 export function getResources() {
   const status = {
     key: "status",
@@ -51,7 +53,7 @@ export function getResources() {
         {
           label: t("Çmimi mujor"),
           render: (r) =>
-            r.monthlyPrice === undefined ? "—" : r.monthlyPrice + " €",
+            r.monthlyPrice === undefined ? "—" : euro(r.monthlyPrice),
         },
         {
           label: t("Kohëzgjatja"),
@@ -59,7 +61,10 @@ export function getResources() {
         },
         {
           label: t("Statusi"),
-          render: (r) => (r.status === "ACTIVE" ? t("Aktiv") : t("Joaktiv")),
+          render: (r) =>
+            r.status === "ACTIVE"
+              ? pill(t("Aktiv"), "success")
+              : pill(t("Joaktiv"), "neutral"),
         },
       ],
     },
@@ -148,11 +153,14 @@ export function getResources() {
         },
         {
           label: t("Nxënës"),
-          render: (r) => (r._count?.enrollments ?? 0) + " / " + r.capacity,
+          render: (r) => capacity(r._count?.enrollments ?? 0, r.capacity),
         },
         {
           label: t("Statusi"),
-          render: (r) => (r.status === "ACTIVE" ? t("Aktiv") : t("Joaktiv")),
+          render: (r) =>
+            r.status === "ACTIVE"
+              ? pill(t("Aktiv"), "success")
+              : pill(t("Joaktiv"), "neutral"),
         },
       ],
     },
@@ -232,7 +240,10 @@ export function getResources() {
         },
         {
           label: t("Statusi"),
-          render: (r) => (r.status === "ACTIVE" ? t("Aktiv") : t("Përfunduar")),
+          render: (r) =>
+            r.status === "ACTIVE"
+              ? pill(t("Aktiv"), "success")
+              : pill(t("Përfunduar"), "neutral"),
         },
       ],
     },
@@ -292,24 +303,30 @@ export function getResources() {
         {
           label: t("Roli"),
           render: (r) =>
-            ({
-              ADMIN: t("Administrator"),
-              FINANCE: t("Financat"),
-              INSTRUCTOR: t("Instruktor"),
-            })[r.role],
+            pill(
+              {
+                ADMIN: t("Administrator"),
+                FINANCE: t("Financat"),
+                INSTRUCTOR: t("Instruktor"),
+              }[r.role],
+              { ADMIN: "info", FINANCE: "warning", INSTRUCTOR: "neutral" }[
+                r.role
+              ],
+            ),
         },
         {
           label: t("Statusi"),
           render: (r) =>
             !r.active
-              ? t("Joaktiv")
+              ? pill(t("Joaktiv"), "neutral")
               : r.lockedUntil && new Date(r.lockedUntil) > new Date()
-                ? t("I bllokuar përkohësisht")
-                : t("Aktiv"),
+                ? pill(t("I bllokuar përkohësisht"), "danger")
+                : pill(t("Aktiv"), "success"),
         },
         {
           label: t("2FA"),
-          render: (r) => (r.totpEnabled ? t("Po") : t("Jo")),
+          render: (r) =>
+            r.totpEnabled ? pill(t("Po"), "success") : pill(t("Jo"), "neutral"),
         },
       ],
     },

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
-import { t, tm, getLocale } from "../services/i18n.js";
+import { t, tm } from "../services/i18n.js";
 import { api } from "../services/api";
-import { calendarDay, date, monthLabel } from "../services/format";
+import { calendarDay, date, dateTime, monthLabel } from "../services/format";
 
 function previousMonth() {
   const [year, month] = calendarDay().slice(0, 7).split("-").map(Number);
@@ -53,7 +53,7 @@ export default function StudentExtras({ student, role }) {
 
   return (
     <div className="student-extras">
-      <section>
+      <section className="card student-extra-card">
         <h3>{t("Notat")}</h3>
         {grades.length ? (
           <table>
@@ -77,7 +77,7 @@ export default function StudentExtras({ student, role }) {
         )}
       </section>
       {canNotify && (
-        <section>
+        <section className="card student-extra-card">
           <h3>
             <Mail size={16} /> {t("Njoftimet për prindin")}
           </h3>
@@ -129,7 +129,7 @@ export default function StudentExtras({ student, role }) {
             <ul className="notification-list">
               {notifications.slice(0, 5).map((item) => (
                 <li key={item.id}>
-                  {new Date(item.createdAt).toLocaleString(getLocale())} ·{" "}
+                  {dateTime(item.createdAt)} ·{" "}
                   {item.type === "INVOICES" ? t("Faturat") : t("Vijueshmëria")}{" "}
                   · {item.status === "SENT" ? t("U dërgua") : t("Dështoi")}
                 </li>

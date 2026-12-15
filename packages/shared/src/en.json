@@ -1056,5 +1056,20 @@
   "Çaktivizim 2FA": "2FA disabled",
   "Çaktivizo 2FA": "Disable 2FA",
   "Email-i nuk u dërgua: {0}": "The email was not sent: {0}",
-  "Llogaria është bllokuar përkohësisht pas shumë tentimeve. Provoni pas {0} min.": "The account is temporarily locked after too many attempts. Try again in {0} min."
+  "Llogaria është bllokuar përkohësisht pas shumë tentimeve. Provoni pas {0} min.": "The account is temporarily locked after too many attempts. Try again in {0} min.",
+  "Dita": "Day",
+  "Rishikimi": "Revision",
+  "Fushat e ndryshuara": "Changed fields",
+  "Fjalëkalim i ri": "New password",
+  "2FA u rivendos": "2FA reset",
+  "Marrësi": "Recipient",
+  "U dërguan": "Sent",
+  "Dështuan": "Failed",
+  "Të kapërcyer": "Skipped",
+  "Pa email": "No email",
+  "MËSIMI": "TEACHING",
+  "Orari javor": "Weekly schedule",
+  "{0} grupe aktive · {1} orë mësimi në javë": "{0} active groups · {1} lessons per week",
+  "Zgjidhni grupin, shkruani titullin e vlerësimit dhe pikët për secilin nxënës.": "Select a group, enter the assessment title and the points for each student.",
+  "Shiko borxhet sipas nxënësit": "View debts by student"
 }

@@ -13,6 +13,16 @@ export const date = (value) => {
   const date = new Date(value);
   return `${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}.${date.getFullYear()}`;
 };
+// Data dhe ora në formatin vendor DD.MM.YYYY HH:MM (pa varësi nga Intl i sistemit).
+export const dateTime = (value) => {
+  const d = new Date(value);
+  return `${date(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+// Shumat gjithmonë me dy shifra dhjetore: 30 → "30.00 €".
+export const euro = (value) =>
+  value === null || value === undefined || value === ""
+    ? "—"
+    : `${Number(value).toFixed(2)} €`;
 export function paymentDeadline(invoice, day = calendarDay()) {
   if (!["UNPAID", "PARTIAL"].includes(invoice.status)) return null;
   if (!invoice.dueDate) return null;

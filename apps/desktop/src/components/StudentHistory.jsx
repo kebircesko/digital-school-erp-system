@@ -1,4 +1,5 @@
 import StudentExtras from "./StudentExtras";
+import Badge from "./Badge";
 import { t, tm } from "../services/i18n.js";
 import { useEffect, useState } from "react";
 import { useDialog } from "../hooks/useDialog";
@@ -95,7 +96,7 @@ export default function StudentHistory({
               <div>
                 <dt>{t("Statusi")}</dt>
                 <dd>
-                  {student.status === "ACTIVE" ? t("Aktiv") : t("Joaktiv")}
+                  <Badge status={student.status} />
                 </dd>
               </div>
               <div>

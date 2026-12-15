@@ -38,8 +38,20 @@ export default function Schedule() {
   const today = ((new Date().getDay() + 6) % 7) + 1;
   return (
     <section className="page schedule-page">
+      <div className="page-heading">
+        <div>
+          <span className="eyebrow">{t("MËSIMI")}</span>
+          <h1>{t("Orari javor")}</h1>
+          <p>
+            {t("{0} grupe aktive · {1} orë mësimi në javë", [
+              visible.length,
+              visible.reduce((sum, group) => sum + group.days.length, 0),
+            ])}
+          </p>
+        </div>
+      </div>
       {instructors.length > 1 && (
-        <div className="toolbar">
+        <div className="toolbar filter-bar">
           <label>
             {t("Instruktori")}
             <select

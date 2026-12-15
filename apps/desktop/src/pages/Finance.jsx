@@ -10,7 +10,7 @@ import SortableHeader from "../components/SortableHeader";
 
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
 import PaymentDeadline, { useSchoolDay } from "../components/PaymentDeadline";
-import { date, monthLabel } from "../services/format";
+import { date, euro, monthLabel } from "../services/format";
 import { InvoiceDialog, NewInvoiceDialog } from "../components/InvoiceDialog";
 import { PaymentEditor } from "../components/PaymentEditor";
 const labelStatus = {
@@ -27,7 +27,7 @@ const labelStatus = {
     return t("Anuluar");
   },
 };
-const money = (value) => value + " €";
+const money = euro;
 export default function Finance({ kind, user, openReview }) {
   const updates = useSchoolUpdates();
   const day = useSchoolDay();

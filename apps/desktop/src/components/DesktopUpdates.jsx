@@ -65,7 +65,9 @@ export default function DesktopUpdates() {
         title={t("Versioni i instaluar: {0}", [state.version])}
       >
         <Download size={16} />
-        {ready ? t("Version i ri") : t("Përditësimet")}
+        <span className="label-text">
+          {ready ? t("Version i ri") : t("Përditësimet")}
+        </span>
       </button>
       {open && (
         <div className="modal-backdrop">

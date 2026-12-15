@@ -1938,13 +1938,13 @@ fieldset {
   width: 11%;
 }
 .invoice-list th:nth-child(3) {
-  width: 13%;
+  width: 11%;
 }
 .invoice-list th:nth-child(4) {
-  width: 10%;
+  width: 8%;
 }
 .invoice-list th:nth-child(5) {
-  width: 12%;
+  width: 10%;
 }
 .invoice-list th:nth-child(6),
 .invoice-list th:nth-child(7),
@@ -1956,10 +1956,10 @@ fieldset {
   overflow-wrap: normal;
 }
 .invoice-list th:nth-child(9) {
-  width: 10%;
+  width: 11%;
 }
 .invoice-list th:nth-child(10) {
-  width: 12%;
+  width: 17%;
 }
 .invoice-list th:last-child,
 .invoice-list td:last-child {
@@ -3611,26 +3611,50 @@ button.secondary[aria-pressed="true"]:hover:not(:disabled) {
 }
 
 /* --- Notat --- */
-.grades-page .panel,
-.grades-page .toolbar {
+.grades-page .panel {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px;
-  margin-bottom: 14px;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.grades-page .panel h2 {
+  font-size: 16px;
+  margin: 0 0 14px;
 }
 .grades-page .form-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 10px;
-  margin-bottom: 10px;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 .grades-page label {
   display: grid;
-  gap: 4px;
+  gap: 6px;
+}
+.grades-page table {
+  width: 100%;
 }
 .grades-page td input {
-  width: 90px;
+  width: 110px;
+}
+.filter-bar {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.filter-bar label {
+  display: grid;
+  gap: 6px;
+  min-width: 280px;
+  max-width: 420px;
+  flex: 0 1 420px;
+}
+@media (max-width: 900px) {
+  .grades-page .form-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* --- Profili i nxënësit: notat dhe njoftimet --- */
@@ -3639,6 +3663,9 @@ button.secondary[aria-pressed="true"]:hover:not(:disabled) {
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 14px;
   margin: 12px 0;
+}
+.student-extra-card {
+  padding: 16px 18px;
 }
 .student-extras h3 {
   display: flex;
@@ -3683,4 +3710,138 @@ button.secondary[aria-pressed="true"]:hover:not(:disabled) {
   font-size: 12px;
   color: var(--muted);
   max-width: 360px;
+}
+
+/* --- Statuse me ngjyra (Pill) --- */
+.badge {
+  white-space: nowrap;
+}
+.badge.pill-success {
+  background: #eaf7f1;
+  color: #25876b;
+}
+.badge.pill-warning {
+  background: #fff6e5;
+  color: #a86200;
+}
+.badge.pill-danger {
+  background: #fdecee;
+  color: #c0343f;
+}
+.badge.pill-info {
+  background: #ecebfb;
+  color: #3d36b0;
+}
+.dark .badge.pill-success {
+  background: rgba(46, 160, 120, 0.16);
+  color: #6fd3ad;
+}
+.dark .badge.pill-warning {
+  background: rgba(230, 160, 40, 0.16);
+  color: #f2c36b;
+}
+.dark .badge.pill-danger {
+  background: rgba(220, 70, 80, 0.18);
+  color: #f19aa1;
+}
+.dark .badge.pill-info {
+  background: rgba(120, 110, 240, 0.18);
+  color: #b4aef7;
+}
+
+/* --- Kapaciteti i grupit --- */
+.capacity {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.capacity-bar {
+  width: 64px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.capacity-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.capacity-fill.pill-success {
+  background: #2ea078;
+}
+.capacity-fill.pill-warning {
+  background: #e6a028;
+}
+.capacity-fill.pill-danger {
+  background: #dc4650;
+}
+
+/* --- Tabelat: pa thyerje të panevojshme --- */
+.row-actions {
+  flex-wrap: nowrap;
+}
+.invoice-state,
+.nowrap {
+  white-space: nowrap;
+}
+td:first-child strong,
+.invoice-number {
+  white-space: nowrap;
+}
+.entity-id {
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--soft);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.audit-details {
+  white-space: normal;
+  word-break: break-word;
+  min-width: 220px;
+}
+.back-button[hidden] {
+  display: none;
+}
+
+/* --- Orari: karta më të qarta --- */
+.schedule-item {
+  border-left: 3px solid var(--accent-hover);
+}
+.schedule-item strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Butonat e veprimeve nuk ndahen kurrë shkronjë për shkronjë. */
+.row-actions button,
+.row-actions .student-link {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* --- Header kompakt në ekrane laptopi --- */
+.breadcrumb {
+  white-space: nowrap;
+}
+@media (max-width: 1320px) {
+  .header-tools .label-text,
+  .header-tools .connection {
+    display: none;
+  }
+  .header-tools {
+    gap: 6px;
+  }
+}
+
+/* --- Orari: ditët kalojnë në rresht të ri në ekrane të ngushta --- */
+@media (max-width: 1300px) {
+  .schedule-grid {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    overflow-x: visible;
+  }
+  .schedule-day {
+    min-height: 0;
+  }
 }

@@ -5,11 +5,12 @@ import {
   Users,
   UserCheck,
   UserMinus,
+  Receipt,
   ArrowUpRight,
   GraduationCap,
 } from "lucide-react";
 import { api } from "../services/api";
-import { date } from "../services/format";
+import { date, euro } from "../services/format";
 import Badge from "../components/Badge";
 import StudentLink from "../components/StudentLink";
 import PaymentReminders from "../components/PaymentReminders";
@@ -127,8 +128,8 @@ export default function DashboardPage({
                 label={t("Fatura të papaguara")}
                 onClick={() => navigate("debts")}
                 value={data.financial.unpaid}
-                icon={<UserMinus />}
-                text={t("{0} fatura të paguara", [data.financial.paid])}
+                icon={<Receipt />}
+                text={t("Shiko borxhet sipas nxënësit")}
               />
             )}
           </div>
@@ -163,7 +164,9 @@ export default function DashboardPage({
                       key={item.month}
                       title={`${item.month}: ${item.amount} €`}
                     >
-                      <small>{item.amount} €</small>
+                      {Number(item.amount) > 0 && (
+                        <small>{euro(item.amount)}</small>
+                      )}
                       <div
                         style={{
                           height: Math.max(

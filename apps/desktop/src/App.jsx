@@ -472,7 +472,9 @@ export default function App() {
                   >
                     <Bell size={18} />
                     {reminders.total}
-                    {t(" fatura për të përgatitur")}
+                    <span className="label-text">
+                      {t(" fatura për të përgatitur")}
+                    </span>
                   </button>
                 )}
                 <span className="connection">
@@ -491,6 +493,7 @@ export default function App() {
             <div className="work-shortcuts">
               <button
                 className="secondary back-button"
+                hidden={routes.length < 2}
                 disabled={routes.length < 2}
                 onClick={() => setRoutes((previous) => previous.slice(0, -1))}
               >
