@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
-import { t, tm } from "../services/i18n.js";
+import { t } from "../services/i18n.js";
 import { api } from "../services/api";
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
+import { date } from "../services/format";
 import StudentLink from "../components/StudentLink";
+import { Messages } from "../components/ListParts";
 import MissingInvoiceMonths from "../components/MissingInvoiceMonths";
 
 export default function DataQuality({ navigate }) {
@@ -34,19 +36,14 @@ export default function DataQuality({ navigate }) {
           </p>
         </div>
       </div>
-      {error && (
-        <p className="error" role="alert">
-          {tm(error)}
+      <Messages error={error} clearError={() => setError("")} />
+      {!data && !error && (
+        <p className="empty" role="status">
+          {t("Duke ngarkuar…")}
         </p>
       )}
-      {!data && !error && <p role="status">{t("Duke ngarkuar…")}</p>}
       <div className="quality-grid">
         {[
-          [
-            "recent",
-            "Nxënës të rinj (30 ditë)",
-            "Nxënës aktivë të shtuar në sistem gjatë 30 ditëve të fundit.",
-          ],
           ["noGroup", "Pa grup", "Pa regjistrim aktiv në datën e sotme."],
           [
             "incompletePhone",
@@ -57,6 +54,11 @@ export default function DataQuality({ navigate }) {
             "endingSoon",
             "Regjistrime që përfundojnë",
             "Regjistrimet që përfundojnë brenda 30 ditëve.",
+          ],
+          [
+            "recent",
+            "Nxënës të rinj (30 ditë)",
+            "Nxënës aktivë të shtuar në sistem gjatë 30 ditëve të fundit.",
           ],
         ].map(([key, label, description]) => (
           <section className="card quality-card" key={key}>
@@ -74,16 +76,45 @@ export default function DataQuality({ navigate }) {
                 )}
               </div>
             ))}
-            <button
-              className="secondary"
-              onClick={() =>
-                navigate("students", { filter: key, status: "ACTIVE" })
-              }
-            >
-              {t("Shiko listën e plotë")}
-            </button>
+            {data?.[key]?.total === 0 && (
+              <p className="quality-ok">{t("Asnjë rast.")}</p>
+            )}
+            {data?.[key]?.total > 0 && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  navigate("students", { filter: key, status: "ACTIVE" })
+                }
+              >
+                {t("Shiko listën e plotë")}
+              </button>
+            )}
           </section>
         ))}
+        {data?.duplicates?.total > 0 && (
+          <section className="card quality-card">
+            <h2>
+              {t("Dyfishime të mundshme")} <span>{data.duplicates.total}</span>
+            </h2>
+            <p>
+              {t(
+                "Emra të ngjashëm me të njëjtën datëlindje ose telefon. Nëse është i njëjti nxënës, anuloni faturën e tepërt dhe çaktivizoni njërin profil.",
+              )}
+            </p>
+            {data.duplicates.items.map((pair) => (
+              <div className="quality-row" key={pair.id}>
+                {pair.students.map((row) => (
+                  <span key={row.id}>
+                    <StudentLink id={row.id}>
+                      {row.firstName} {row.lastName}
+                    </StudentLink>{" "}
+                    <small>{date(row.birthDate)}</small>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </section>
+        )}
         <section className="card quality-card invoice-gaps-card">
           <h2>
             {t("Muaj pa faturë")}{" "}
@@ -104,6 +135,14 @@ export default function DataQuality({ navigate }) {
                 <MissingInvoiceMonths data={row.missingInvoices} />
               </div>
             ))}
+          {data?.missingInvoices?.total > 0 && (
+            <button
+              className="secondary"
+              onClick={() => navigate("invoices", { status: "MISSING" })}
+            >
+              {t("Hap te Faturat")}
+            </button>
+          )}
           {data?.missingInvoices?.total === 0 && (
             <p>{t("Nuk u gjetën muaj pa faturë.")}</p>
           )}

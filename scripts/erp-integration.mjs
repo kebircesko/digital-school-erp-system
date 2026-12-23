@@ -542,6 +542,67 @@ export async function erpChecks({
     instructorToken,
   );
   assert.equal(instructorDashboard.financial, undefined);
+  const own = await request("/students", "GET", undefined, instructorToken);
+  assert.ok(own.items.some((row) => row.id === student.id));
+  assert.ok(
+    own.items.every(
+      (row) =>
+        row.parentPhone &&
+        !("notes" in row) &&
+        !("address" in row) &&
+        !("parentEmail" in row),
+    ),
+    "Instructors do not receive office data",
+  );
+  assert.equal(
+    (
+      await request(
+        "/students?status=ACTIVE",
+        "GET",
+        undefined,
+        instructorToken,
+      )
+    ).total,
+    instructorDashboard.active,
+    "The instructor's card matches the list it opens",
+  );
+  const profile = await request(
+    `/students/${student.id}`,
+    "GET",
+    undefined,
+    instructorToken,
+  );
+  assert.ok(!("notes" in profile) && !("address" in profile));
+  const stranger = await db.student.create({
+    data: {
+      firstName: "Jashtë",
+      lastName: "Grupit",
+      birthDate: new Date("2013-01-01"),
+      parentName: "Prind",
+      parentPhone: "044999888",
+    },
+  });
+  for (const path of ["", "/history"])
+    await request(
+      `/students/${stranger.id}${path}`,
+      "GET",
+      undefined,
+      instructorToken,
+      403,
+    );
+  assert.equal(
+    (
+      await request(
+        "/students?search=044999888",
+        "GET",
+        undefined,
+        instructorToken,
+      )
+    ).total,
+    0,
+    "Search cannot reveal other instructors' students",
+  );
+  await db.student.delete({ where: { id: stranger.id } });
   const instructorCourses = await request(
     "/courses",
     "GET",
@@ -617,6 +678,13 @@ export async function erpChecks({
     admin,
     400,
   );
+  await request(
+    "/invoices/" + currentInvoice.id + "/void",
+    "POST",
+    { reason: "Vetëm admini" },
+    finance,
+    403,
+  );
   await assert.rejects(
     db.invoice.update({
       where: { id: currentInvoice.id },
@@ -630,6 +698,21 @@ export async function erpChecks({
     admin,
   );
   assert.ok(auditor.items.length >= 4);
+  assert.ok(
+    auditor.items.every((row) => / · PAG-/.test(row.subject)),
+    "Audit names the student and payment instead of an ID",
+  );
+  const translated = await request(
+    "/audit?search=pages%C3%AB&actions=PAYMENT_CREATE",
+    "GET",
+    undefined,
+    admin,
+  );
+  assert.ok(
+    translated.items.length &&
+      translated.items.every((row) => row.action === "PAYMENT_CREATE"),
+    "Audit search accepts the actions matched by their visible name",
+  );
   await mkdir("tests/artifacts", { recursive: true });
   extra += 6;
   for (const [path, name] of [
@@ -657,6 +740,11 @@ export async function erpChecks({
   await workbook.xlsx.load(Buffer.from(await xlsx.arrayBuffer()));
   assert.equal(workbook.worksheets[0].getRow(1).getCell(8).value, "Shuma EUR");
   assert.ok(workbook.worksheets[0].rowCount >= 4);
+  assert.equal(
+    typeof workbook.worksheets[0].getRow(2).getCell(8).value,
+    "number",
+    "Excel amounts can be summed",
+  );
   extra++;
 
   const freeCourse = await request(

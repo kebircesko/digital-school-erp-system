@@ -186,11 +186,8 @@ try {
     400,
   );
   const created = await request("/students", "POST", student, admin, 201);
-  assert.equal(
-    (await request("/students/" + created.id, "GET", undefined, instructor))
-      .firstName,
-    student.firstName,
-  );
+  // Pa grup të përbashkët instruktori nuk e sheh nxënësin.
+  await request("/students/" + created.id, "GET", undefined, instructor, 403);
   assert.equal(
     (
       await request(

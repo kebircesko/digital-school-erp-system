@@ -644,6 +644,9 @@ main {
   gap: 14px;
   margin-bottom: 20px;
 }
+.dashboard-stats {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
 .stat {
   padding: 18px;
 }
@@ -1460,29 +1463,6 @@ fieldset {
   font-weight: 600;
   margin-bottom: 12px;
 }
-.allocation-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--border);
-}
-.allocation-row > input {
-  width: 130px;
-}
-.payment-total {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-.payment-total strong {
-  font-size: 24px;
-  color: var(--text);
-}
 .report-filters {
   display: grid;
   gap: 18px;
@@ -1921,7 +1901,7 @@ fieldset {
   font-weight: 650;
 }
 .invoice-list table {
-  min-width: 1100px;
+  min-width: 760px;
   table-layout: fixed;
   white-space: normal;
 }
@@ -1931,34 +1911,19 @@ fieldset {
   overflow-wrap: anywhere;
 }
 .invoice-list th:nth-child(1) {
-  width: 11%;
+  width: 28%;
 }
-.invoice-list th:nth-child(2) {
-  width: 11%;
-}
-.invoice-list th:nth-child(3) {
-  width: 11%;
-}
+.invoice-list th:nth-child(2),
 .invoice-list th:nth-child(4) {
-  width: 8%;
+  width: 13%;
 }
+.invoice-list th:nth-child(3),
 .invoice-list th:nth-child(5) {
-  width: 10%;
-}
-.invoice-list th:nth-child(6),
-.invoice-list th:nth-child(7),
-.invoice-list th:nth-child(8) {
-  width: 7%;
+  width: 16%;
 }
 .invoice-list .sortable-header {
   white-space: nowrap;
   overflow-wrap: normal;
-}
-.invoice-list th:nth-child(9) {
-  width: 11%;
-}
-.invoice-list th:nth-child(10) {
-  width: 17%;
 }
 .invoice-list th:last-child,
 .invoice-list td:last-child {

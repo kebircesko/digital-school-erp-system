@@ -38,7 +38,7 @@ test("historical gaps include enrollment months and compress consecutive missing
   );
 });
 
-test("transfers and overlaps do not duplicate months, invoices in another course do not cover them, and void invoices are already registered", () => {
+test("transfers and overlaps do not duplicate months, invoices in another course do not cover them, and void invoices leave the month open", () => {
   const result = invoiceGaps(
     [
       enrollment("2026-01-15", "2026-02-01"),
@@ -53,16 +53,13 @@ test("transfers and overlaps do not duplicate months, invoices in another course
     "2026-04-15",
   );
   assert.deepEqual(result, {
-    total: 2,
+    total: 3,
     courses: [
       {
         courseId: "code",
         courseName: "code",
-        total: 2,
-        ranges: [
-          { from: "2026-01", to: "2026-01", count: 1 },
-          { from: "2026-03", to: "2026-03", count: 1 },
-        ],
+        total: 3,
+        ranges: [{ from: "2026-01", to: "2026-03", count: 3 }],
       },
     ],
   });
@@ -86,6 +83,8 @@ test("student history exposes missing months only to financial roles and preserv
   const controller = new students.StudentsController({
     enrollment: {
       findMany: async () => [enrollment("2026-01-01", "2026-03-31")],
+      count: async ({ where }) =>
+        Number(where.group.instructorId === "teacher"),
     },
     invoice: {
       findMany: async () => {
@@ -105,6 +104,12 @@ test("student history exposes missing months only to financial roles and preserv
   });
   assert.equal(instructor.missingInvoices, undefined);
   assert.equal(instructor.invoices, undefined);
+  await assert.rejects(
+    controller.history("student", {
+      user: { role: "INSTRUCTOR", id: "other-teacher" },
+    }),
+    /grupet tuaja/,
+  );
   assert.equal(reads, 1);
 });
 
@@ -132,7 +137,10 @@ test("missing-invoice list filters and paginates month rows without inventing in
                 group: { name: "New group" },
               },
             ],
-            invoices: [{ courseId: "code", period: "2011-01", status: "VOID" }],
+            invoices: [
+              { courseId: "code", period: "2011-01", status: "VOID" },
+              { courseId: "code", period: "2011-02", status: "UNPAID" },
+            ],
           },
         ];
       },
@@ -167,10 +175,16 @@ test("missing-invoice list filters and paginates month rows without inventing in
   assert.equal(filtered.items[0].groupName, "Old group");
   const registered = await gaps.missingInvoiceList(db, {
     ...query,
-    period: "2011-01",
+    period: "2011-02",
     page: 1,
   });
   assert.equal(registered.total, 0);
+  const cancelled = await gaps.missingInvoiceList(db, {
+    ...query,
+    period: "2011-01",
+    page: 1,
+  });
+  assert.equal(cancelled.total, 1);
   await assert.rejects(() =>
     gaps.missingInvoiceList(db, { ...query, sort: "amount:desc" }),
   );

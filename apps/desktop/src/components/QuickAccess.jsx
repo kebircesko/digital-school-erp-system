@@ -6,7 +6,34 @@ import { StudentWorkspaceContext } from "./StudentLink";
 import StudentModal from "./StudentModal";
 import { InvoiceDialog, NewInvoiceDialog } from "./InvoiceDialog";
 import { PaymentEditor } from "./PaymentEditor";
-export default function QuickAccess({ user, navigate, showSearch = true }) {
+function paymentNotice(payment) {
+  const nextPeriods = [
+    ...new Set(
+      payment.allocations
+        .filter((a) => a.invoice.status === "PAID")
+        .map((a) => {
+          const next = new Date(a.invoice.period + "-01T00:00:00Z");
+          next.setUTCMonth(next.getUTCMonth() + 1);
+          return next.toISOString().slice(0, 7);
+        }),
+    ),
+  ];
+  return (
+    t("Pagesa u regjistrua me sukses.") +
+    (nextPeriods.length
+      ? t(
+          " Muaji pasues: {0}. Kontrolloni “Përgatit faturat” për regjistrimet që vazhdojnë.",
+          [nextPeriods.join(", ")],
+        )
+      : t(" Mbetja qëndron te faturat e papaguara."))
+  );
+}
+export default function QuickAccess({
+  user,
+  navigate,
+  notify,
+  showSearch = true,
+}) {
   const openStudent = useContext(StudentWorkspaceContext);
   const [search, setSearch] = useState("");
   const [results, setResults] = useState(null);
@@ -156,6 +183,7 @@ export default function QuickAccess({ user, navigate, showSearch = true }) {
         <div className="quick-create">
           <button
             className="primary"
+            aria-label={t("Veprim i ri")}
             aria-expanded={menu}
             aria-controls="quick-create-actions"
             onClick={() => {
@@ -164,13 +192,16 @@ export default function QuickAccess({ user, navigate, showSearch = true }) {
             }}
           >
             <Plus size={17} />
-            {t("Veprim i ri")}
+            <span className="create-label">{t("Veprim i ri")}</span>
           </button>
           {menu && (
             <div id="quick-create-actions" className="quick-results">
               {[
                 ["student", t("Regjistro nxënës")],
-                ["invoice", t("Regjistro faturën")],
+                // API-ja lejon vetëm adminin të krijojë fatura.
+                ...(user.role === "ADMIN"
+                  ? [["invoice", t("Regjistro faturën")]]
+                  : []),
                 ["payment", t("Regjistro pagesë")],
               ].map(([id, label]) => (
                 <button
@@ -210,12 +241,16 @@ export default function QuickAccess({ user, navigate, showSearch = true }) {
       {action === "payment" && (
         <PaymentEditor
           close={() => setAction(null)}
-          saved={() => setAction(null)}
+          saved={(payment) => {
+            setAction(null);
+            notify(paymentNotice(payment));
+          }}
         />
       )}
       {invoice && (
         <InvoiceDialog
           id={invoice}
+          pay
           user={user}
           close={() => setInvoice(null)}
         />

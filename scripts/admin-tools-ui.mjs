@@ -58,6 +58,9 @@ export async function adminToolsUi({
     await page.getByLabel("Fjalëkalimi", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Kyçu në platformë" }).click();
     await page.getByRole("heading", { name: /Mirë se erdhe/ }).waitFor();
+    const closed = page.locator('.nav-section-title[aria-expanded="false"]');
+    while (await closed.count()) await closed.first().click();
+    await page.getByRole("button", { name: "Detyrat", exact: true }).click();
     await page
       .locator(".admin-tasks")
       .getByText("Kontakto prindin", { exact: true })
@@ -74,9 +77,8 @@ export async function adminToolsUi({
     await page
       .getByRole("button", { name: "Pastro filtrat", exact: true })
       .click();
-    await page
-      .getByRole("button", { name: "Regjistro nxënës", exact: true })
-      .click();
+    await page.getByLabel("Kërko nxënës", { exact: true }).waitFor();
+    await page.keyboard.press("n");
     let modal = page.getByRole("dialog");
     async function fillStudent() {
       await modal.getByLabel("Emri", { exact: true }).fill("UI");
@@ -161,10 +163,14 @@ export async function adminToolsUi({
     await modal
       .getByRole("button", { name: "Regjistro dhe lësho faturën", exact: true })
       .click();
-    await modal.waitFor({ state: "hidden" });
+    // Fatura e sapolëshuar hapet vetë për pagesë.
     await page
-      .getByRole("button", { name: "Regjistro nxënës", exact: true })
+      .getByRole("dialog", { name: "Fatura", exact: true })
+      .getByRole("button", { name: "Mbyll faturën", exact: true })
       .click();
+    await modal.waitFor({ state: "hidden" });
+    await page.getByLabel("Kërko nxënës", { exact: true }).waitFor();
+    await page.keyboard.press("n");
     modal = page.getByRole("dialog");
     await fillStudent();
     await modal.getByRole("button", { name: "Vazhdo", exact: true }).click();
@@ -210,7 +216,11 @@ export async function adminToolsUi({
     await page.getByRole("button", { name: "Faturat", exact: true }).click();
     await page.getByLabel("Kërko faturë ose pagesë").fill(invoiceNumber);
     await page
-      .getByRole("button", { name: invoiceNumber, exact: true })
+      .getByRole("button", { name: `Veprime për ${invoiceNumber}` })
+      .click();
+    await page
+      .getByRole("button", { name: "Hap faturën", exact: true })
+      .filter({ visible: true })
       .click();
     modal = page.getByRole("dialog");
     await modal.getByText("Kujtesë WhatsApp", { exact: true }).click();

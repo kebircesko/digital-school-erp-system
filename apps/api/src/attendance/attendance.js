@@ -7,6 +7,7 @@ const { Type } = require("class-transformer");
 const { parseClassReport, previewClassReport } = require("./class-report");
 const { attendanceSummary } = require("./summary");
 const { billingStatus, shiftPeriod } = require("../invoices/review");
+const { invoicesByMonth } = require("../common/billing");
 const { createHash } = require("node:crypto");
 const {
   Controller,
@@ -332,12 +333,7 @@ class AttendanceController {
           }),
         ])
       : [[], []];
-    const invoiceMap = new Map(
-      invoices.map((invoice) => [
-        `${invoice.studentId}:${invoice.courseId}:${invoice.period}`,
-        invoice,
-      ]),
-    );
+    const invoiceMap = invoicesByMonth(invoices);
     const enrollmentMap = new Map();
     for (const enrollment of enrollments) {
       const key = `${enrollment.studentId}:${enrollment.courseId}`;
@@ -349,7 +345,8 @@ class AttendanceController {
       if (!files.has(row.sourceFile))
         files.set(row.sourceFile, { filename: row.sourceFile, items: [] });
       const key = `${row.studentId}:${row.courseId}`;
-      const invoice = invoiceMap.get(`${key}:${billingPeriod}`) ?? null;
+      const current = invoiceMap.get(`${key}:${billingPeriod}`);
+      const invoice = current && current.status !== "VOID" ? current : null;
       const previousInvoice =
         invoiceMap.get(`${key}:${previousPeriod}`) ?? null;
       files.get(row.sourceFile).items.push({

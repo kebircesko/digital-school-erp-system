@@ -116,7 +116,7 @@ export default function CommandPalette({ user, navigation, navigate }) {
         id: "debts",
         label: t("Shiko borxhet me vonesë"),
         group: t("Veprime"),
-        run: () => navigate("debts"),
+        run: () => navigate("debts", { status: "OVERDUE" }),
         hidden: !canFinance,
       },
     ].filter((item) => !item.hidden);

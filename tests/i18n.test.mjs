@@ -215,6 +215,7 @@ test("financial Excel headers and payment methods follow the selected language",
     );
     assert.equal(sheet.getCell("C2").value, "Arbër Gashi");
     assert.equal(sheet.getCell("G2").value, method);
-    assert.equal(sheet.getCell("H2").value, "40.00");
+    assert.equal(sheet.getCell("H2").value, 40);
+    assert.equal(sheet.getCell("H2").numFmt, "#,##0.00");
   }
 });

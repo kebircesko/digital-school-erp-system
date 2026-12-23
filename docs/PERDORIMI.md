@@ -51,8 +51,9 @@ instruktori ruan qasjen e tij për lexim.
    kapacitetin.
 4. Te **Nxënësit**, regjistroni të dhënat e nxënësit dhe kontaktin e prindit.
 5. Te **Regjistrimet**, zgjidhni nxënësin dhe grupin. Vendosni datat, çmimin
-   individual dhe zbritjen mujore fikse. Kontrolloni çmimin para ruajtjes; është
-   i pavarur nga ndryshimet e mëvonshme të çmimit të kursit.
+   individual dhe zbritjen mujore. Te **Zbritja vlen për** caktoni sa muaj vlen;
+   pastaj faturat dalin me çmimin e plotë. Kontrolloni çmimin para ruajtjes;
+   është i pavarur nga ndryshimet e mëvonshme të çmimit të kursit.
 
 Në fushat monetare përdorni pikën dhjetore: `80.50`. Shuma e faturës është çmimi
 individual minus zbritja, përpara vendimit përfundimtar të adminit. Çdo muaj i
@@ -201,8 +202,8 @@ kontrollit të vijueshmërisë.
 
 **Faturat → Pagesat** ruan historikun e përgjithshëm dhe regjistrimin e një
 pagese në disa fatura. Për punën e zakonshme mjafton butoni **Paguaj** te
-fatura. Pagesat e gabuara anulohen nga administratori me arsye; ruhen në
-historik dhe mbetja rikthehet.
+fatura. Pagesat e gabuara anulohen nga administratori me arsye, te **Pagesat**
+ose me **Anulo pagesën** brenda faturës; ruhen në historik dhe mbetja rikthehet.
 
 Kur hapni **Paguaj**, pjesa **Vijueshmëria** shfaqet mbi shumën e pagesës.
 Zgjidhni **Muaji i vijueshmërisë** për të parë P, A, U dhe T e nxënësit për
@@ -225,9 +226,12 @@ njëjtit kurs. Ndërrimi fillon më datën 1 të një muaji pas fillimit të
 regjistrimit. Regjistrimi i vjetër ruhet në historik.
 
 Përdorni **Përfundo** për të caktuar fundin e regjistrimit. Nuk lejohet
-përfundimi para muajit tashmë të faturuar. Për ndryshim çmimi
-individual/zbritjeje, përfundoni regjistrimin në fund të muajit dhe krijoni të
-ri nga muaji pasues.
+përfundimi para muajit tashmë të faturuar. Për ndryshim çmimi individual,
+përfundoni regjistrimin në fund të muajit dhe krijoni të ri nga muaji pasues.
+
+Zbritja ndryshohet pa e përfunduar regjistrimin: te **Regjistrimet** ose te
+profili i nxënësit shtypni **Shto zbritje** / **Ndrysho zbritjen**, shkruani
+shumën dhe zgjidhni për sa muaj vlen. Faturat e lëshuara nuk ndryshojnë.
 
 ## Borxhet, raportet dhe historiku
 

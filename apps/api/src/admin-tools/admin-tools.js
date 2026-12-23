@@ -21,6 +21,7 @@ const {
   IsBoolean,
   IsInt,
   Min,
+  Max,
   MaxLength,
   MinLength,
   IsIn,
@@ -42,6 +43,7 @@ const { StudentDto, studentData } = require("../students/students");
 const {
   studentFilters,
   duplicates,
+  possibleDuplicates,
   checkDuplicate,
 } = require("../students/helpers");
 const { createEnrollment } = require("../enrollments/enrollments");
@@ -61,7 +63,8 @@ function field(cls, name, validators, type = String) {
 class DuplicateQuery {}
 for (const key of ["firstName", "lastName"])
   field(DuplicateQuery, key, [IsString(), MinLength(1), MaxLength(80)]);
-field(DuplicateQuery, "birthDate", [IsString()]);
+field(DuplicateQuery, "birthDate", [IsOptional(), IsString()]);
+field(DuplicateQuery, "related", [IsOptional(), IsIn(["true"])]);
 field(DuplicateQuery, "excludeId", [IsOptional(), IsUUID()]);
 field(DuplicateQuery, "requestId", [IsOptional(), IsUUID()]);
 class OnboardingDto extends StudentDto {}
@@ -71,6 +74,12 @@ field(OnboardingDto, "startDate", [IsString()]);
 field(OnboardingDto, "endDate", [IsOptional(), IsString()]);
 for (const key of ["monthlyPrice", "discount"])
   field(OnboardingDto, key, [IsString()]);
+field(
+  OnboardingDto,
+  "discountMonths",
+  [IsOptional(), IsInt(), Min(1), Max(60)],
+  Number,
+);
 field(OnboardingDto, "offer", [IsString(), MaxLength(300)]);
 field(OnboardingDto, "issueInvoice", [IsBoolean()], Boolean);
 class TaskQuery {
@@ -136,7 +145,12 @@ class AdminToolsController {
     this.db = db;
   }
   duplicates(query) {
-    return duplicates(this.db, query, query.excludeId);
+    return duplicates(
+      this.db,
+      query,
+      query.excludeId,
+      query.related === "true",
+    );
   }
   async onboard(dto, req) {
     if (dto.issueInvoice && req.user.role !== "ADMIN")
@@ -236,6 +250,8 @@ class AdminToolsController {
         id: true,
         firstName: true,
         lastName: true,
+        birthDate: true,
+        parentPhone: true,
         enrollments: {
           select: {
             courseId: true,
@@ -244,12 +260,12 @@ class AdminToolsController {
             course: { select: { name: true } },
           },
         },
-        invoices: { select: { courseId: true, period: true } },
+        invoices: { select: { courseId: true, period: true, status: true } },
       },
       orderBy: [{ lastName: "asc" }, { id: "asc" }],
     });
     const items = students
-      .map(({ enrollments, invoices, ...student }) => ({
+      .map(({ enrollments, invoices, birthDate, parentPhone, ...student }) => ({
         ...student,
         missingInvoices: invoiceGaps(enrollments, invoices),
       }))
@@ -262,6 +278,10 @@ class AdminToolsController {
       ),
       items,
     };
+    const pairs = possibleDuplicates(
+      students.map(({ enrollments, invoices, ...student }) => student),
+    );
+    result.duplicates = { total: pairs.length, items: pairs.slice(0, 50) };
     return result;
   }
   tasks(query) {
@@ -326,8 +346,18 @@ class AdminToolsController {
           include: { user: { select: { name: true } } },
           orderBy: { revision: "desc" },
         });
+        // Arka e ditës fillon me paratë që mbetën në mbylljen e fundit.
+        const previous = await tx.cashClosure.findFirst({
+          where: { day: { lt: calendarDate(query.day) } },
+          orderBy: [{ day: "desc" }, { revision: "desc" }],
+          select: { day: true, countedCash: true },
+        });
         return {
           ...summary,
+          previous: previous && {
+            day: previous.day,
+            countedCash: previous.countedCash.toFixed(2),
+          },
           history: history.map((row) => ({
             ...row,
             ...Object.fromEntries(

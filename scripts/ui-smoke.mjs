@@ -50,9 +50,8 @@ export async function desktopSmoke(credentials) {
         throw error;
       });
     await page.getByRole("button", { name: "Nxënësit", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Regjistro nxënës", exact: true })
-      .click();
+    await page.getByLabel("Kërko nxënës", { exact: true }).waitFor();
+    await page.keyboard.press("n");
     const modal = page.getByRole("dialog");
     await modal.getByLabel("Emri", { exact: true }).fill("Nxënës UI");
     await modal.getByLabel("Mbiemri", { exact: true }).fill("Sintetik");
@@ -66,6 +65,9 @@ export async function desktopSmoke(credentials) {
     await modal.getByLabel("Vazhdo me grupin dhe faturën e parë").uncheck();
     await modal.getByRole("button", { name: "Ruaj nxënësin" }).click();
     await page.getByText("Nxënës UI Sintetik", { exact: true }).waitFor();
+    await page
+      .getByRole("button", { name: "Veprime për Nxënës UI Sintetik" })
+      .click();
     await page.getByRole("button", { name: "Ndrysho të dhënat" }).click();
     await page
       .getByRole("dialog")
@@ -75,6 +77,7 @@ export async function desktopSmoke(credentials) {
     await page
       .getByText("Nxënës Ndryshuar Sintetik", { exact: true })
       .waitFor();
+    await page.getByRole("button", { name: "Llogaria ime" }).click();
     const wasDark =
       (await page.locator("html").getAttribute("class")) === "dark";
     await page.getByRole("button", { name: "Ndrysho temën" }).click();
@@ -85,14 +88,18 @@ export async function desktopSmoke(credentials) {
     await mkdir("tests/screenshots", { recursive: true });
     await page.screenshot({ path: "tests/screenshots/students-dark.png" });
     await page.getByRole("button", { name: "Ndrysho temën" }).click();
+    await page.getByRole("button", { name: "Mbyll", exact: true }).click();
     await page
       .getByRole("button", { name: "Përmbledhja", exact: true })
       .click();
     await page
-      .getByText("Nxënës Ndryshuar Sintetik", { exact: true })
+      .getByRole("button", { name: /^Fatura për të përgatitur/ })
       .waitFor();
     await page.screenshot({ path: "tests/screenshots/dashboard.png" });
     await page.getByRole("button", { name: "Nxënësit", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Veprime për Nxënës Ndryshuar Sintetik" })
+      .click();
     await page
       .getByRole("button", { name: "Fshi nxënësin", exact: true })
       .click();

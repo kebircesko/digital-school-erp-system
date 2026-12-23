@@ -33,4 +33,42 @@ function checkOldestMonths(openInvoices, allocations) {
       );
   }
 }
-module.exports = { registrationDeadline, checkOldestMonths };
+// Fatura e muajit sipas nxënësit dhe kursit; e vlefshmja ka përparësi ndaj së anuluarës.
+function invoicesByMonth(invoices) {
+  const map = new Map();
+  for (const invoice of invoices) {
+    const key = `${invoice.studentId}:${invoice.courseId}:${invoice.period}`;
+    if (
+      invoice.status !== "VOID" ||
+      (map.get(key)?.status ?? "VOID") === "VOID"
+    )
+      map.set(key, invoice);
+  }
+  return map;
+}
+// Muaji i fundit me zbritje, duke numëruar edhe muajin e fillimit.
+function discountEnd(startDate, months) {
+  const { first } = periodDates(startDate.slice(0, 7));
+  first.setUTCMonth(first.getUTCMonth() + months - 1);
+  return first.toISOString().slice(0, 7);
+}
+// Muaji i parë që ende mund të marrë zbritje të re: ky muaj, ose pas faturës së fundit.
+function nextBillable(startDate, lastPeriod, month) {
+  const after = lastPeriod ? discountEnd(lastPeriod, 2) : "";
+  return [month, startDate.toISOString().slice(0, 7), after].sort().at(-1);
+}
+// Zbritja që vlen për muajin e dhënë; pas `discountUntil` çmimi është i plotë.
+function discountFor(enrollment, period) {
+  const { discount, discountUntil } = enrollment;
+  return discountUntil && period > discountUntil
+    ? discount.minus(discount)
+    : discount;
+}
+module.exports = {
+  invoicesByMonth,
+  registrationDeadline,
+  checkOldestMonths,
+  discountEnd,
+  nextBillable,
+  discountFor,
+};

@@ -49,7 +49,13 @@ test("removing a group ends only its enrollment and preserves other memberships 
   assert.deepEqual(audits, [
     { userId: "admin", action: "ENROLLMENT_END", entityId: "first" },
   ]);
-  assert.equal(helpers.activeEnrollment("2026-11-05").status, "ACTIVE");
+  // Largimi sot heq nxënësin menjëherë; data e ardhshme e mban deri atë ditë.
+  const day = new Date("2026-11-05T00:00:00Z");
+  assert.deepEqual(helpers.activeEnrollment("2026-11-05").OR, [
+    { status: "ACTIVE", endDate: null },
+    { status: "ACTIVE", endDate: { gte: day } },
+    { status: "ENDED", endDate: { gt: day } },
+  ]);
   await assert.rejects(() =>
     controller.end("first", { endDate: "2026-11-05", version: 1 }, request),
   );

@@ -1,23 +1,47 @@
 import { useEffect, useState } from "react";
-import {
-  CalendarClock,
-  GraduationCap,
-  UserPlus,
-  Wallet,
-  Search,
-  X,
-} from "lucide-react";
+import { CalendarClock, ChevronDown, X } from "lucide-react";
 import { t } from "../services/i18n.js";
 import { api } from "../services/api";
-import { euro } from "../services/format";
 import { endTime } from "../pages/Schedule";
 
 const isoWeekday = (day = new Date()) => ((day.getDay() + 6) % 7) + 1;
 
-// Paneli "Sot": orari i ditës dhe veprimet më të shpeshta sipas rolit.
-export default function TodayPanel({ user, data, navigate }) {
+const clock = () => new Date().toTimeString().slice(0, 5);
+const isNow = (group, now) =>
+  Boolean(group.durationMinutes) &&
+  group.startTime <= now &&
+  now < endTime(group.startTime, group.durationMinutes);
+// Një rresht që mjafton pa e hapur listën: ora që po mbahet ose e ardhshmja.
+function summary(groups, now) {
+  const current = groups.filter((group) => isNow(group, now));
+  if (current.length > 1)
+    return t("Tani: {0} grupe në mësim", [current.length]);
+  if (current.length)
+    return t("Tani: {0}", [`${current[0].course?.name} · ${current[0].name}`]);
+  const next = groups.find((group) => group.startTime > now);
+  return next
+    ? t("E ardhshme: {0}", [`${next.startTime} · ${next.course?.name}`])
+    : t("Orët e sotme kanë përfunduar.");
+}
+
+// Paneli "Sot": orari i ditës, i mbyllur derisa të klikohet titulli.
+export default function TodayPanel({ user }) {
   const [groups, setGroups] = useState(null);
   const finance = user.role !== "INSTRUCTOR";
+  const key = `today-open:${user.id}`;
+  // Instruktori i ka vetëm orët e veta, prandaj për të lista fillon e hapur.
+  const [open, setOpen] = useState(
+    () => (localStorage.getItem(key) ?? (finance ? "0" : "1")) === "1",
+  );
+  const [now, setNow] = useState(clock);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(clock()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  function toggle() {
+    localStorage.setItem(key, open ? "0" : "1");
+    setOpen(!open);
+  }
   useEffect(() => {
     const controller = new AbortController();
     api("/grades/schedule", { signal: controller.signal })
@@ -28,43 +52,40 @@ export default function TodayPanel({ user, data, navigate }) {
       .catch(() => setGroups([]));
     return () => controller.abort();
   }, []);
-  const actions = [
-    finance && {
-      label: t("Nxënës i ri"),
-      icon: UserPlus,
-      run: () => navigate("students", { create: true }),
-    },
-    finance && {
-      label: t("Regjistro pagesë"),
-      icon: Wallet,
-      run: () => navigate("invoices", { view: "list" }),
-    },
-    {
-      label: t("Shëno notat"),
-      icon: GraduationCap,
-      run: () => navigate("grades"),
-    },
-    {
-      label: t("Kërko kudo"),
-      icon: Search,
-      run: () => window.dispatchEvent(new Event("open-command-palette")),
-    },
-  ].filter(Boolean);
   return (
     <section className="today-panel" aria-labelledby="today-title">
       <div className="today-schedule">
         <h2 id="today-title">
-          <CalendarClock size={18} aria-hidden="true" />
-          {user.role === "INSTRUCTOR" ? t("Orët e mia sot") : t("Orët e sotme")}
+          <button
+            type="button"
+            className="today-toggle"
+            aria-expanded={Boolean(groups?.length) && open}
+            aria-controls="today-list"
+            disabled={!groups?.length}
+            onClick={toggle}
+          >
+            <CalendarClock size={18} aria-hidden="true" />
+            <span>
+              {finance ? t("Orët e sotme") : t("Orët e mia sot")}
+              {groups?.length > 0 && ` (${groups.length})`}
+            </span>
+            <small>
+              {groups === null
+                ? t("Duke ngarkuar orarin…")
+                : groups.length
+                  ? summary(groups, now)
+                  : t("Nuk ka orë të planifikuara sot.")}
+            </small>
+            {groups?.length > 0 && <ChevronDown size={18} aria-hidden="true" />}
+          </button>
         </h2>
-        {groups === null ? (
-          <p className="muted">{t("Duke ngarkuar orarin…")}</p>
-        ) : groups.length === 0 ? (
-          <p className="muted">{t("Nuk ka orë të planifikuara sot.")}</p>
-        ) : (
-          <ul>
+        {open && groups?.length > 0 && (
+          <ul id="today-list">
             {groups.map((group) => (
-              <li key={group.id}>
+              <li
+                key={group.id}
+                className={isNow(group, now) ? "now" : undefined}
+              >
                 <strong>
                   {group.startTime}
                   {group.durationMinutes
@@ -84,27 +105,6 @@ export default function TodayPanel({ user, data, navigate }) {
             ))}
           </ul>
         )}
-      </div>
-      <div className="today-side">
-        {finance && data?.financial && (
-          <div className="today-cash">
-            <span>{t("Arkëtuar sot")}</span>
-            <strong>{euro(data.financial.daily)}</strong>
-            <small>{t("Këtë muaj: {0}", [euro(data.financial.monthly)])}</small>
-          </div>
-        )}
-        <div className="today-actions">
-          {actions.map((action) => (
-            <button
-              key={action.label}
-              className="secondary"
-              onClick={action.run}
-            >
-              <action.icon size={16} aria-hidden="true" />
-              {action.label}
-            </button>
-          ))}
-        </div>
       </div>
     </section>
   );
@@ -130,7 +130,9 @@ export function WelcomeGuide({ user }) {
           t(
             "Te “Faturat” përgatitni faturat e muajit dhe regjistroni pagesat.",
           ),
-          t("Paneli “Sot” tregon orët e ditës dhe veprimet më të shpeshta."),
+          t(
+            "Përmbledhja tregon faturat për të përgatitur, pagesat me vonesë dhe orët e sotme.",
+          ),
         ];
   return (
     <section className="welcome-guide" aria-label={t("Si të filloni")}>

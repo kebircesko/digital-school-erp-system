@@ -1,12 +1,19 @@
 import { useState } from "react";
 import QRCode from "qrcode";
-import { ShieldCheck } from "lucide-react";
+import { Moon, ShieldCheck, Sun } from "lucide-react";
 import { t, tm } from "../services/i18n.js";
 import { api } from "../services/api";
+import LanguageSelector from "./LanguageSelector";
 import { useDialog } from "../hooks/useDialog";
 
 // Llogaria ime: ndërrimi i fjalëkalimit dhe verifikimi me dy hapa (TOTP).
-export default function AccountSettings({ user, close, updated }) {
+export default function AccountSettings({
+  user,
+  close,
+  updated,
+  dark,
+  setDark,
+}) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -114,6 +121,17 @@ export default function AccountSettings({ user, close, updated }) {
         <p>
           {user.name} · {user.email}
         </p>
+        <div className="button-row account-preferences">
+          <LanguageSelector />
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setDark(!dark)}
+          >
+            {dark ? <Sun size={16} /> : <Moon size={16} />}
+            {t("Ndrysho temën")}
+          </button>
+        </div>
 
         <form onSubmit={changePassword}>
           <h3>{t("Ndrysho fjalëkalimin")}</h3>
@@ -215,7 +233,12 @@ export default function AccountSettings({ user, close, updated }) {
                   "Shton një kod nga telefoni në çdo kyçje. Rekomandohet për administratorët.",
                 )}
               </p>
-              <button type="button" onClick={startSetup} disabled={busy}>
+              <button
+                type="button"
+                className="secondary"
+                onClick={startSetup}
+                disabled={busy}
+              >
                 {t("Konfiguro 2FA")}
               </button>
             </>
@@ -233,7 +256,7 @@ export default function AccountSettings({ user, close, updated }) {
           </div>
         )}
         <div className="modal-actions">
-          <button onClick={close} disabled={busy}>
+          <button className="secondary" onClick={close} disabled={busy}>
             {t("Mbyll")}
           </button>
         </div>

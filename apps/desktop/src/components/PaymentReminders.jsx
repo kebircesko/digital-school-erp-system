@@ -1,48 +1,44 @@
-import { t } from "../services/i18n.js";
-import { useState, useEffect } from "react";
+import { t, tm } from "../services/i18n.js";
+import { useContext, useState, useEffect } from "react";
 import { api } from "../services/api";
 import SortableHeader from "./SortableHeader";
 import { Bell, Mail } from "lucide-react";
-import { date } from "../services/format";
+import { date, monthLabel } from "../services/format";
 import PaymentDeadline, { useSchoolDay } from "./PaymentDeadline";
 import { InvoiceDialog } from "./InvoiceDialog";
-import StudentLink from "./StudentLink";
-import WhatsAppReminder from "./WhatsAppReminder";
+import { StudentWorkspaceContext } from "./StudentLink";
+import { InvoiceWhatsAppDialog } from "./WhatsAppReminder";
+import ActionMenu from "./ActionMenu";
+import ConfirmDialog from "./ConfirmDialog";
 import AutoReminders from "./AutoReminders";
-export default function PaymentReminders({ reminders, refresh, canEmail }) {
-  const [emailing, setEmailing] = useState(false);
+export default function PaymentReminders({
+  user,
+  reminders,
+  refresh,
+  canEmail,
+  initialTab,
+}) {
+  const openStudent = useContext(StudentWorkspaceContext);
+  const [confirming, setConfirming] = useState(false);
+  const [messaging, setMessaging] = useState(null);
   const [emailResult, setEmailResult] = useState("");
   async function emailParents() {
-    if (
-      !window.confirm(
-        t(
-          "Dërgo email prindërve të të gjithë nxënësve me fatura të vonuara? Prindërit që kanë marrë email në 20 orët e fundit kapërcehen.",
-        ),
-      )
-    )
-      return;
-    setEmailing(true);
-    setError("");
     setEmailResult("");
-    try {
-      const r = await api("/notifications/unpaid", {
-        method: "POST",
-        body: JSON.stringify({ overdueOnly: true }),
-      });
-      setEmailResult(
-        t(
-          "U dërguan: {0} · Dështuan: {1} · Të kapërcyer: {2} · Pa email: {3}",
-          [r.sent, r.failed, r.skipped, r.noEmail],
-        ),
-      );
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setEmailing(false);
-    }
+    const r = await api("/notifications/unpaid", {
+      method: "POST",
+      body: JSON.stringify({ overdueOnly: true }),
+    });
+    setEmailResult(
+      t("U dërguan: {0} · Dështuan: {1} · Të kapërcyer: {2} · Pa email: {3}", [
+        r.sent,
+        r.failed,
+        r.skipped,
+        r.noEmail,
+      ]),
+    );
   }
   const [tab, setTab] = useState(
-    reminders.upcoming.total ? "upcoming" : "overdue",
+    initialTab ?? (reminders.upcoming.total ? "upcoming" : "overdue"),
   );
   const [invoiceAction, setInvoiceAction] = useState(null);
   const [sort, setSort] = useState(null);
@@ -90,13 +86,9 @@ export default function PaymentReminders({ reminders, refresh, canEmail }) {
           </p>
         </div>
         {canEmail && (
-          <button
-            className="secondary"
-            disabled={emailing}
-            onClick={emailParents}
-          >
+          <button className="secondary" onClick={() => setConfirming(true)}>
             <Mail size={16} aria-hidden="true" />{" "}
-            {emailing ? t("Duke dërguar…") : t("Email prindërve (të vonuara)")}
+            {t("Email prindërve (të vonuara)")}
           </button>
         )}
       </div>
@@ -124,7 +116,7 @@ export default function PaymentReminders({ reminders, refresh, canEmail }) {
       </div>
       {error && (
         <p className="error" role="alert">
-          {error}
+          {tm(error)}
         </p>
       )}
       {group.items.length ? (
@@ -167,7 +159,7 @@ export default function PaymentReminders({ reminders, refresh, canEmail }) {
                       {invoice.studentName}
                     </button>
                     <small>
-                      {invoice.courseName} · {invoice.period}
+                      {invoice.courseName} · {monthLabel(invoice.period)}
                     </small>
                   </td>
                   <td>{date(invoice.dueDate)}</td>
@@ -201,10 +193,19 @@ export default function PaymentReminders({ reminders, refresh, canEmail }) {
                       >
                         {t("Paguaj")}
                       </button>
-                      <StudentLink id={invoice.studentId}>
-                        {t("Profili")}
-                      </StudentLink>
-                      <WhatsAppReminder invoice={invoice} />
+                      <ActionMenu
+                        label={t("Veprime për {0}", [invoice.studentName])}
+                        items={[
+                          {
+                            label: t("Hap profilin"),
+                            run: () => openStudent(invoice.studentId),
+                          },
+                          {
+                            label: t("Kujtesë WhatsApp"),
+                            run: () => setMessaging(invoice),
+                          },
+                        ]}
+                      />
                     </div>
                   </td>
                 </tr>
@@ -214,7 +215,7 @@ export default function PaymentReminders({ reminders, refresh, canEmail }) {
           {group.total > group.items.length && (
             <p className="reminder-limit">
               {t(
-                "Shfaqen {0} nga {1} fatura. Listën e plotë e gjeni te Faturat.",
+                "Shfaqen {0} nga {1} fatura. Listën e plotë e gjeni te Borxhet.",
                 [group.items.length, group.total],
               )}
             </p>
@@ -227,10 +228,31 @@ export default function PaymentReminders({ reminders, refresh, canEmail }) {
             : t("Nuk ka pagesa me vonesë.")}
         </p>
       )}
+      {messaging && (
+        <InvoiceWhatsAppDialog
+          invoice={messaging}
+          close={() => setMessaging(null)}
+        />
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title={t("Email prindërve (të vonuara)")}
+          label={t("Dërgo")}
+          run={emailParents}
+          close={() => setConfirming(false)}
+        >
+          <p>
+            {t(
+              "Dërgo email prindërve të të gjithë nxënësve me fatura të vonuara? Prindërit që kanë marrë email në 20 orët e fundit kapërcehen.",
+            )}
+          </p>
+        </ConfirmDialog>
+      )}
       {invoiceAction && (
         <InvoiceDialog
           id={invoiceAction.id}
           pay={invoiceAction.pay}
+          user={user}
           close={() => setInvoiceAction(null)}
           saved={refresh}
         />

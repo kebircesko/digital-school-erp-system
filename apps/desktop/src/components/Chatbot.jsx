@@ -79,13 +79,15 @@ export default function Chatbot() {
   return (
     <>
       <button
-        className="primary chatbot-launcher"
+        className="secondary chatbot-launcher"
+        title={t("Asistenti AI")}
         onClick={() => setOpen(true)}
         aria-label={t("Hap asistentin AI")}
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <MessageCircle size={19} /> {t("Asistenti AI")}
+        <MessageCircle size={18} aria-hidden="true" />
+        <span className="label-text">{t("Asistenti AI")}</span>
       </button>
       {open && (
         <div className="modal-backdrop">

@@ -2,6 +2,7 @@ import { t, tm } from "../services/i18n.js";
 import { useRef, useState } from "react";
 import { api } from "../services/api";
 import { calendarDay, date, monthLabel } from "../services/format";
+import { moneyInput } from "../services/money.mjs";
 import { presentCount } from "../services/attendance";
 import { useDialog } from "../hooks/useDialog";
 import StudentLink from "./StudentLink";
@@ -11,6 +12,36 @@ const cents = (value) =>
     ? Math.round(Number(value) * 100)
     : NaN;
 const euro = (value) => `${(value / 100).toFixed(2)} €`;
+export function AttendanceCell({ row }) {
+  const attendance =
+    row.period > calendarDay().slice(0, 7)
+      ? row.attendance.previous
+      : (row.attendance.current ?? row.attendance.previous);
+  if (!attendance)
+    return (
+      <span className="attendance-missing">
+        {t("Pa të dhëna të vijueshmërisë")}
+      </span>
+    );
+  return (
+    <>
+      <strong
+        className={`batch-absence-count${attendance.absences ? " has-absences" : ""}`}
+      >
+        {t("{0} mungesa (A)", [attendance.absences])}
+      </strong>
+      <small>
+        {monthLabel(attendance.period)} ·{" "}
+        {t("{0} prezent nga {1} orë", [
+          presentCount(attendance),
+          attendance.totalLessons,
+        ])}
+        {attendance.excusedAbsences > 0 &&
+          ` · ${t("{0} me arsye", [attendance.excusedAbsences])}`}
+      </small>
+    </>
+  );
+}
 function ConfirmBatch({ rows, close, finished }) {
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState(null);
@@ -131,8 +162,9 @@ function ConfirmBatch({ rows, close, finished }) {
               </table>
             </div>
             {busy && (
-              <p role="status">
+              <p role="status" className="batch-progress">
                 {t("Duke regjistruar… {0} / {1}", [progress, rows.length])}
+                <progress value={progress} max={rows.length} />
               </p>
             )}
             <div className="modal-actions">
@@ -152,6 +184,7 @@ function ConfirmBatch({ rows, close, finished }) {
 export default function BatchInvoices({
   period,
   draftCache,
+  selectionCache,
   rows,
   sort,
   onSort,
@@ -159,18 +192,28 @@ export default function BatchInvoices({
   priceSaved,
   finished,
 }) {
-  const [selected, setSelected] = useState([]);
+  const [selected, setSelected] = useState(
+    () => selectionCache.current[period] ?? [],
+  );
+  // Zgjedhja ruhet edhe kur lista filtrohet ose rifreskohet.
+  function choose(ids) {
+    selectionCache.current[period] = ids;
+    setSelected(ids);
+  }
   const [drafts, setDrafts] = useState(() => draftCache.current[period] ?? {});
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(null);
   const [saving, setSaving] = useState(null);
-  const selectedRows = rows.filter((r) => selected.includes(r.enrollmentId));
+  const chosen = new Set(selected);
+  const selectedRows = rows.filter((r) => chosen.has(r.enrollmentId));
   const selectedTotal = selectedRows.reduce(
     (sum, row) => sum + cents(row.monthlyPrice) - cents(draft(row).discount),
     0,
   );
+  // Muajt me faturë të anuluar zgjidhen vetëm një nga një, që të mos rilëshohen pa dashje.
+  const bulkRows = rows.filter((r) => !r.voidedInvoice);
   const allSelected =
-    rows.length > 0 && rows.every((r) => selected.includes(r.enrollmentId));
+    bulkRows.length > 0 && bulkRows.every((r) => chosen.has(r.enrollmentId));
   function priceBasis(row) {
     return JSON.stringify([
       row.monthlyPrice,
@@ -195,7 +238,12 @@ export default function BatchInvoices({
   }
   function change(row, field, value) {
     setError("");
-    const edit = { ...draft(row), [field]: value, priceBasis: priceBasis(row) };
+    const edit = {
+      ...draft(row),
+      [field]: value,
+      edited: field,
+      priceBasis: priceBasis(row),
+    };
     if (field === "amount")
       edit.discount = Number.isSafeInteger(cents(value))
         ? ((cents(row.monthlyPrice) - cents(value)) / 100).toFixed(2)
@@ -217,9 +265,8 @@ export default function BatchInvoices({
       price = cents(row.monthlyPrice);
     const enteredAmount = cents(edit.amount);
     if (
-      !Number.isSafeInteger(enteredAmount) ||
-      enteredAmount < 0 ||
-      enteredAmount > price
+      edit.edited !== "discount" &&
+      (!Number.isSafeInteger(enteredAmount) || enteredAmount > price)
     ) {
       setError(
         t(
@@ -288,8 +335,18 @@ export default function BatchInvoices({
   }
   function prepare(rowsToPrepare = selectedRows) {
     setError("");
-    const batch = rowsToPrepare.map(validate);
-    if (batch.some((row) => !row)) return;
+    const batch = [];
+    // Ndalet te rreshti i parë me gabim, që mesazhi t'i përgjigjet atij.
+    for (const row of rowsToPrepare) {
+      const value = validate(row);
+      if (!value) {
+        document
+          .getElementById(`batch-${row.enrollmentId}`)
+          ?.scrollIntoView({ block: "center" });
+        return;
+      }
+      batch.push(value);
+    }
     if (!batch.length) return;
     setConfirm(batch);
     activeChanged(true);
@@ -305,20 +362,30 @@ export default function BatchInvoices({
           <input
             type="checkbox"
             checked={allSelected}
-            disabled={!rows.length}
-            onChange={(e) =>
-              setSelected(
-                e.target.checked ? rows.map((r) => r.enrollmentId) : [],
-              )
-            }
+            disabled={!bulkRows.length}
+            onChange={(e) => {
+              const visible = new Set(rows.map((r) => r.enrollmentId));
+              choose([
+                ...selected.filter((id) => !visible.has(id)),
+                ...(e.target.checked
+                  ? bulkRows.map((r) => r.enrollmentId)
+                  : []),
+              ]);
+            }}
           />{" "}
-          {t("Zgjidh të gjithë në këtë faqe")}
+          {t("Zgjidh të gjithë ({0})", [bulkRows.length])}
         </label>
         <span aria-live="polite">
-          {t("{0} të zgjedhur ·", [selectedRows.length])}{" "}
-          {Number.isFinite(selectedTotal) && selectedTotal >= 0
-            ? euro(selectedTotal)
-            : t("Kontrolloni zbritjet")}
+          {selectedRows.length > 0 && (
+            <>
+              {t("{0} të zgjedhur ·", [selectedRows.length])}{" "}
+              <strong>
+                {Number.isFinite(selectedTotal) && selectedTotal >= 0
+                  ? euro(selectedTotal)
+                  : t("Kontrolloni zbritjet")}
+              </strong>
+            </>
+          )}
         </span>
         <button
           className="primary"
@@ -327,27 +394,27 @@ export default function BatchInvoices({
         >
           {t("Regjistro faturat e zgjedhura")}
         </button>
+        {error && (
+          <div className="error" role="alert">
+            {tm(error)}
+          </div>
+        )}
       </div>
-      {error && (
-        <div className="error" role="alert">
-          {tm(error)}
-        </div>
-      )}
       <div className="table-scroll">
         <table className="batch-invoice-table">
           <colgroup>
             <col className="batch-col-select" />
-            <col className="batch-col-student" />
-            <col className="batch-col-attendance" />
             <col />
+            <col className="batch-col-attendance" />
+            <col className="batch-col-price" />
             <col className="batch-col-action" />
           </colgroup>
           <thead>
             <tr>
               <th aria-label={t("Zgjidh")}></th>
               {[
-                ["studentName", "Nxënësi dhe grupi"],
-                ["absences", "Mungesat për kontroll"],
+                ["studentName", "Nxënësi"],
+                ["absences", "Mungesat"],
                 ["suggestedAmount", "Shuma e faturës"],
               ].map(([key, label]) => (
                 <SortableHeader
@@ -358,29 +425,35 @@ export default function BatchInvoices({
                   onSort={onSort}
                 />
               ))}
-              <th>{t("Veprime")}</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => {
               const edit = draft(row),
                 amount = cents(row.monthlyPrice) - cents(edit.discount);
-              const attendance =
-                row.period > calendarDay().slice(0, 7)
-                  ? row.attendance.previous
-                  : (row.attendance.current ?? row.attendance.previous);
+              const discounted = cents(edit.discount) > 0;
+              const unsaved =
+                amount !== cents(row.suggestedAmount) ||
+                edit.notes !== (row.suggestedNotes ?? "");
               return (
-                <tr key={row.enrollmentId}>
+                <tr
+                  key={row.enrollmentId}
+                  id={`batch-${row.enrollmentId}`}
+                  className={
+                    chosen.has(row.enrollmentId) ? "selected" : undefined
+                  }
+                >
                   <td className="batch-select-cell">
                     <input
                       type="checkbox"
                       aria-label={t("Zgjidh {0}", [row.studentName])}
-                      checked={selected.includes(row.enrollmentId)}
+                      checked={chosen.has(row.enrollmentId)}
                       onChange={(e) =>
-                        setSelected((prev) =>
+                        choose(
                           e.target.checked
-                            ? [...prev, row.enrollmentId]
-                            : prev.filter((id) => id !== row.enrollmentId),
+                            ? [...selected, row.enrollmentId]
+                            : selected.filter((id) => id !== row.enrollmentId),
                         )
                       }
                     />
@@ -392,72 +465,50 @@ export default function BatchInvoices({
                     <small>
                       {row.courseName} · {row.groupName}
                     </small>
-                  </td>
-                  <td className="batch-attendance-cell">
-                    {attendance ? (
-                      <>
-                        <strong
-                          className={`batch-absence-count${attendance.absences ? " has-absences" : ""}`}
-                        >
-                          {t("{0} mungesa (A)", [attendance.absences])}
-                        </strong>
-                        <small>{monthLabel(attendance.period)}</small>
-                        <small>
-                          <strong>{presentCount(attendance)}</strong>{" "}
-                          {t("prezent (P) · {0} orë", [
-                            attendance.totalLessons,
-                          ])}
-                        </small>
-                        <details className="batch-row-details">
-                          <summary>{t("Shiko vijueshmërinë")}</summary>
-                          <small>
-                            {t("{0} mungesa me arsye", [
-                              attendance.excusedAbsences,
-                            ])}
-                          </small>
-                        </details>
-                      </>
-                    ) : (
-                      <span className="attendance-missing">
-                        {t("Pa të dhëna të vijueshmërisë")}
-                      </span>
+                    {row.voidedInvoice && (
+                      <small className="voided-note">
+                        {t("E anuluar më parë: {0}{1}", [
+                          row.voidedInvoice.number,
+                          row.voidedInvoice.reason
+                            ? ` · ${row.voidedInvoice.reason}`
+                            : "",
+                        ])}
+                      </small>
                     )}
                   </td>
+                  <td className="batch-attendance-cell">
+                    <AttendanceCell row={row} />
+                  </td>
                   <td className="batch-pricing-cell">
-                    <div className="batch-base-price">
-                      {t("Çmimi mujor ")}
-                      <strong>{row.monthlyPrice} €</strong>
-                    </div>
-                    <label>
-                      {t("Çmimi për këtë muaj (€)")}
+                    <div className="batch-price">
                       <input
                         aria-label={t("Çmimi për {0}", [row.studentName])}
                         inputMode="decimal"
                         value={edit.amount}
                         disabled={Boolean(saving)}
-                        onChange={(e) => change(row, "amount", e.target.value)}
+                        onChange={(e) =>
+                          change(row, "amount", moneyInput(e.target.value))
+                        }
                       />
-                    </label>
-                    {cents(edit.discount) > 0 && (
-                      <small>
-                        {t("Zbritje: ")}
-                        {euro(cents(edit.discount))}
-                      </small>
-                    )}
+                      <span>€</span>
+                      {discounted && (
+                        <small>
+                          {t("nga {0}", [euro(cents(row.monthlyPrice))])}
+                        </small>
+                      )}
+                    </div>
                     {(amount !==
                       cents(row.defaultAmount ?? row.suggestedAmount) ||
                       edit.notes) && (
-                      <label className="batch-notes">
-                        {t("Arsyeja / Shënime")}
-                        <input
-                          aria-label={t("Arsyeja për {0}", [row.studentName])}
-                          maxLength={500}
-                          disabled={Boolean(saving)}
-                          value={edit.notes}
-                          placeholder={t("P.sh. zbritje për mungesat")}
-                          onChange={(e) => change(row, "notes", e.target.value)}
-                        />
-                      </label>
+                      <input
+                        className="batch-reason"
+                        aria-label={t("Arsyeja për {0}", [row.studentName])}
+                        maxLength={500}
+                        disabled={Boolean(saving)}
+                        value={edit.notes}
+                        placeholder={t("Arsyeja, p.sh. zbritje për mungesat")}
+                        onChange={(e) => change(row, "notes", e.target.value)}
+                      />
                     )}
                     <details className="batch-row-details">
                       <summary
@@ -465,7 +516,7 @@ export default function BatchInvoices({
                           row.studentName,
                         ])}
                       >
-                        {t("Zbritja (€)")}
+                        {t("Zbritje dhe detaje")}
                       </summary>
                       <label>
                         {t("Zbritja (€)")}
@@ -475,18 +526,24 @@ export default function BatchInvoices({
                           disabled={Boolean(saving)}
                           value={edit.discount}
                           onChange={(e) =>
-                            change(row, "discount", e.target.value)
+                            change(row, "discount", moneyInput(e.target.value))
                           }
                         />
                       </label>
-                      <p className="batch-price-scope">
-                        {t("Vlen vetëm për {0}. Fatura regjistrohet më vonë.", [
-                          monthLabel(row.period),
-                        ])}
-                      </p>
+                      <small>
+                        {t("Çmimi mujor ")}
+                        {row.monthlyPrice} € · {t("Afati: ")}
+                        {date(row.dueDate)}
+                        {row.instructorName &&
+                          ` · ${t("Instruktori: ")}${row.instructorName}`}
+                      </small>
                       <button
                         className="secondary batch-save-price"
                         disabled={Boolean(saving)}
+                        title={t(
+                          "Vlen vetëm për {0}. Fatura regjistrohet më vonë.",
+                          [monthLabel(row.period)],
+                        )}
                         onClick={() => savePrice(row)}
                       >
                         {saving === row.enrollmentId
@@ -494,7 +551,7 @@ export default function BatchInvoices({
                           : t("Ruaj çmimin për këtë muaj")}
                       </button>
                     </details>
-                    {row.priceDraft && (
+                    {row.priceDraft && !unsaved && (
                       <small className="batch-price-saved" role="status">
                         {t("I ruajtur: {0} € për {1}", [
                           row.priceDraft.amount,
@@ -502,31 +559,10 @@ export default function BatchInvoices({
                         ])}
                       </small>
                     )}
-                    {(amount !== cents(row.suggestedAmount) ||
-                      edit.notes !== (row.suggestedNotes ?? "")) && (
-                      <small>{t("Ndryshime të paruajtura")}</small>
-                    )}
                   </td>
                   <td className="batch-action-cell">
-                    <details className="batch-row-details">
-                      <summary
-                        aria-label={t("Detajet për {0}", [row.studentName])}
-                      >
-                        {t("Detaje")}
-                      </summary>
-                      {row.instructorName && (
-                        <small>
-                          {t("Instruktori: ")}
-                          {row.instructorName}
-                        </small>
-                      )}
-                      <small>
-                        {t("Afati: ")}
-                        {date(row.dueDate)}
-                      </small>
-                    </details>
                     <button
-                      className="primary batch-register-single"
+                      className="secondary batch-register-single"
                       disabled={Boolean(saving)}
                       onClick={() => prepare([row])}
                     >

@@ -83,13 +83,17 @@ test("reminder balances sort numerically across all invoices before the twenty-r
 test("payment sorting uses related names, dates, amounts and status before pagination", async () => {
   const { PaymentsController } =
     await import("../apps/api/src/payments/payments.js");
-  let requested;
+  let requested, summed;
   const db = {
     payment: {
       count: () => 25,
       findMany: (args) => {
         requested = args;
         return [];
+      },
+      groupBy: (args) => {
+        summed = args;
+        return [{ method: "CASH", _sum: { amount: "12.50" } }];
       },
     },
     $transaction: (queries) => Promise.all(queries),
@@ -123,6 +127,19 @@ test("payment sorting uses related names, dates, amounts and status before pagin
   assert.deepEqual(requested.orderBy[0], {
     reversedAt: { sort: "asc", nulls: "first" },
   });
+  const { totals } = await controller.list({
+    ...query,
+    period: "2026-12",
+    method: "BANK",
+  });
+  assert.deepEqual(totals, { cash: "12.50", bank: "0.00", all: "12.50" });
+  assert.deepEqual(requested.where.paidAt, {
+    gte: new Date("2026-12-01T00:00:00Z"),
+    lt: new Date("2027-01-01T00:00:00Z"),
+  });
+  assert.equal(requested.where.method, "BANK");
+  assert.equal(summed.where.method, undefined);
+  assert.equal(summed.where.reversedAt, null);
   await assert.rejects(() =>
     controller.list({ ...query, sort: "courseName:asc" }),
   );

@@ -8,3 +8,5 @@ export function centsMoney(value) {
   const absolute = value < 0n ? -value : value;
   return `${value < 0n ? "-" : ""}${absolute / 100n}.${String(absolute % 100n).padStart(2, "0")}`;
 }
+// "40,50" → "40.50"
+export const moneyInput = (value) => value.replace(",", ".");

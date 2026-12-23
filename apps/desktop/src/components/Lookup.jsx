@@ -8,10 +8,14 @@ function ClassicLookup({
   value,
   onChange,
   initialLabel = "",
+  emptyLabel,
+  exclude,
 }) {
   const [search, setSearch] = useState(""),
     [rows, setRows] = useState([]),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    // Kërkimi shfaqet vetëm kur lista është e gjatë.
+    [searchable, setSearchable] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -33,7 +37,8 @@ function ClassicLookup({
                   (r.name ?? "").toLowerCase().includes(search.toLowerCase()),
                 )
               : result.items;
-            setRows(items);
+            setRows(items.filter((row) => row.id !== exclude));
+            if (!search) setSearchable((result.total ?? items.length) > 10);
             setError("");
           }
         })
@@ -45,17 +50,19 @@ function ClassicLookup({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [endpoint, search]);
+  }, [endpoint, search, exclude]);
   const selected = rows.find((row) => row.id === value);
   return (
     <label>
       {label}
-      <input
-        aria-label={t("Kërko: {0}", [label])}
-        placeholder={t("Kërko për ta zgjedhur…")}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      {(searchable || search) && (
+        <input
+          aria-label={t("Kërko: {0}", [label])}
+          placeholder={t("Kërko për ta zgjedhur…")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
       <select
         aria-label={label}
         required
@@ -67,7 +74,7 @@ function ClassicLookup({
           )
         }
       >
-        <option value="">{t("Zgjidhni…")}</option>
+        <option value="">{emptyLabel ?? t("Zgjidhni…")}</option>
         {value && !rows.some((r) => r.id === value) && (
           <option value={value}>{initialLabel || t("Zgjedhja aktuale")}</option>
         )}

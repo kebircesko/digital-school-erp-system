@@ -308,15 +308,30 @@ function data(dto) {
   };
 }
 exports.studentData = data;
+// Instruktori sheh vetëm nxënësit e grupeve të veta, pa të dhënat e zyrës.
+const isInstructor = (req) => req?.user?.role === "INSTRUCTOR";
+const withoutOffice = (student) => ({
+  ...student,
+  parentEmail: undefined,
+  address: undefined,
+  notes: undefined,
+  registrationKey: undefined,
+});
 let StudentsController = class StudentsController {
   db;
   constructor(db) {
     this.db = db;
   }
   async list(query, req) {
-    if (query.filter === "debt" && req?.user?.role === "INSTRUCTOR")
-      throw new common_1.ForbiddenException();
+    const own = isInstructor(req)
+      ? { group: { instructorId: req.user.id } }
+      : null;
+    if (query.filter === "debt" && own) throw new common_1.ForbiddenException();
     const filters = await studentFilters(this.db, query);
+    if (own)
+      filters.push({
+        enrollments: { some: { ...activeEnrollment(), ...own } },
+      });
     const [sortKey, direction] = query.sort.split(":");
     const groupSort = sortKey === "group";
     const orderBy =
@@ -362,7 +377,7 @@ let StudentsController = class StudentsController {
           where,
           include: {
             enrollments: {
-              where: activeEnrollment(),
+              where: { ...activeEnrollment(), ...own },
               select: {
                 id: true,
                 version: true,
@@ -399,17 +414,19 @@ let StudentsController = class StudentsController {
           (direction === "desc" ? -1 : 1),
       );
     }
+    const pageItems = groupSort
+      ? items.slice((query.page - 1) * query.limit, query.page * query.limit)
+      : items;
     return {
-      items: groupSort
-        ? items.slice((query.page - 1) * query.limit, query.page * query.limit)
-        : items,
+      items: own ? pageItems.map(withoutOffice) : pageItems,
       total,
       page: query.page,
       pages: Math.max(1, Math.ceil(total / query.limit)),
     };
   }
   async history(id, req) {
-    const financial = req.user.role !== "INSTRUCTOR";
+    const financial = !isInstructor(req);
+    if (!financial) await this.assertOwn(id, req);
     const enrollments = await this.db.enrollment.findMany({
       where: {
         studentId: id,
@@ -435,6 +452,7 @@ let StudentsController = class StudentsController {
               ...e,
               monthlyPrice: undefined,
               discount: undefined,
+              discountUntil: undefined,
               offer: undefined,
             },
       ),
@@ -451,10 +469,22 @@ let StudentsController = class StudentsController {
         : {}),
     };
   }
-  async get(id) {
+  // Edhe ish-nxënësit e grupit hapen, që notat e vjetra të kenë profil.
+  async assertOwn(id, req) {
+    const own = await this.db.enrollment.count({
+      where: { studentId: id, group: { instructorId: req.user.id } },
+    });
+    if (!own)
+      throw new common_1.ForbiddenException(
+        "Ky nxënës nuk është në grupet tuaja.",
+      );
+  }
+  async get(id, req) {
     const student = await this.db.student.findUnique({ where: { id } });
     if (!student) throw new common_1.NotFoundException("Nxënësi nuk u gjet.");
-    return student;
+    if (!isInstructor(req)) return student;
+    await this.assertOwn(id, req);
+    return withoutOffice(student);
   }
   async create(dto, req) {
     return this.db.$transaction(async (tx) => {
@@ -548,8 +578,9 @@ tslib_1.__decorate(
   [
     (0, common_1.Get)(":id"),
     tslib_1.__param(0, (0, common_1.Param)("id", common_1.ParseUUIDPipe)),
+    tslib_1.__param(1, (0, common_1.Req)()),
     tslib_1.__metadata("design:type", Function),
-    tslib_1.__metadata("design:paramtypes", [String]),
+    tslib_1.__metadata("design:paramtypes", [String, Object]),
     tslib_1.__metadata("design:returntype", Promise),
   ],
   StudentsController.prototype,

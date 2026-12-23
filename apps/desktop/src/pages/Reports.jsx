@@ -1,211 +1,170 @@
 import DateInput from "../components/DateInput";
-import { t, tm } from "../services/i18n.js";
+import { t } from "../services/i18n.js";
 import { useState, useEffect } from "react";
 import { api, download } from "../services/api";
-import { InvoiceDialog } from "../components/InvoiceDialog";
 import Lookup from "../components/Lookup";
+import { FilterTabs, Messages, Totals } from "../components/ListParts";
+import IncomeChart from "../components/IncomeChart";
 import StudentLink from "../components/StudentLink";
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
-import { calendarDay, date } from "../services/format";
-export default function Reports({ kind, initialPreset = "month" }) {
+import { calendarDay, date, euro } from "../services/format";
+
+const PAGE = 50;
+const presetStart = (mode) => {
+  const today = calendarDay();
+  return mode === "day"
+    ? today
+    : mode === "year"
+      ? today.slice(0, 4) + "-01-01"
+      : today.slice(0, 7) + "-01";
+};
+const methodName = (value) =>
+  value === "CASH"
+    ? t("Para të gatshme")
+    : value === "BANK"
+      ? t("Bankë")
+      : value;
+// Raporti i arkëtimeve: periudha, totali, ndarja dhe pagesat.
+export default function Reports({ initialPreset = "month" }) {
   const updates = useSchoolUpdates();
-  const [invoice, setInvoice] = useState(null);
-  const [from, setFrom] = useState(() =>
-      initialPreset === "day"
-        ? calendarDay()
-        : initialPreset === "year"
-          ? calendarDay().slice(0, 4) + "-01-01"
-          : calendarDay().slice(0, 7) + "-01",
-    ),
-    [to, setTo] = useState(calendarDay()),
-    [period, setPeriod] = useState(""),
+  const [from, setFrom] = useState(() => presetStart(initialPreset)),
+    [to, setTo] = useState(calendarDay),
+    [custom, setCustom] = useState(false),
     [courseId, setCourseId] = useState(""),
     [groupId, setGroupId] = useState(""),
     [method, setMethod] = useState(""),
     [data, setData] = useState(null),
+    [visible, setVisible] = useState(PAGE),
     [error, setError] = useState("");
+  const invalid = !from || !to || from > to;
   const params = new URLSearchParams({
-    ...(kind === "financial"
-      ? {
-          from,
-          to,
-        }
-      : {}),
-    ...(period && kind === "debts"
-      ? {
-          period,
-        }
-      : {}),
-    ...(courseId
-      ? {
-          courseId,
-        }
-      : {}),
-    ...(groupId
-      ? {
-          groupId,
-        }
-      : {}),
-    ...(method
-      ? {
-          method,
-        }
-      : {}),
+    from,
+    to,
+    ...(courseId ? { courseId } : {}),
+    ...(groupId ? { groupId } : {}),
+    ...(method ? { method } : {}),
   }).toString();
   useEffect(() => {
-    const controller = new AbortController();
+    setVisible(PAGE);
     setError("");
-    api(`/reports/${kind}?${params}`, {
-      signal: controller.signal,
-    })
+    if (invalid) {
+      setData(null);
+      return;
+    }
+    const controller = new AbortController();
+    api(`/reports/financial?${params}`, { signal: controller.signal })
       .then((result) => {
         if (!controller.signal.aborted) setData(result);
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(e.message);
+        if (controller.signal.aborted) return;
+        // Shifrat e vjetra nuk i takojnë kësaj periudhe.
+        setData(null);
+        setError(e.message);
       });
     return () => controller.abort();
-  }, [kind, params, updates]);
+  }, [params, invalid, updates]);
   async function exportFile(type) {
     try {
       await download(
-        `/reports/${kind}.${type}?${params}`,
-        `raport-${kind}.${type}`,
+        `/reports/financial.${type}?${params}`,
+        `raport-financiar.${type}`,
         type === "pdf",
       );
     } catch (e) {
       setError(e.message);
     }
   }
-  function preset(mode) {
-    const today = calendarDay();
-    setTo(today);
-    setFrom(
-      mode === "day"
-        ? today
-        : mode === "month"
-          ? today.slice(0, 7) + "-01"
-          : today.slice(0, 4) + "-01-01",
-    );
+  const active =
+    !custom && to === calendarDay()
+      ? ["day", "month", "year"].find((mode) => presetStart(mode) === from)
+      : undefined;
+  function choose(mode) {
+    setCustom(mode === "custom");
+    if (mode === "custom") return;
+    setTo(calendarDay());
+    setFrom(presetStart(mode));
   }
+  const filtered = Boolean(courseId || groupId || method);
+  const byMethod = (name) =>
+    data?.methods.find((row) => row.name === name)?.amount ?? 0;
+  const rows = data ? [...data.rows].reverse() : [];
   return (
     <div className="reports-page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">{t("FINANCAT · EUR")}</span>
-          <h1>
-            {kind === "debts"
-              ? t("Borxhet e nxënësve")
-              : t("Raportet financiare")}
-          </h1>
-          <p>
-            {kind === "debts"
-              ? t("Detyrimet e mbetura, sipas nxënësit dhe faturave.")
-              : t(
-                  "Arkëtimet sipas datës, kursit, grupit dhe metodës së pagesës.",
-                )}
-          </p>
+          <h1>{t("Raportet financiare")}</h1>
+          <p>{t("Sa është arkëtuar, prej kujt dhe për cilin kurs.")}</p>
         </div>
         <div className="button-row">
-          <button className="secondary" onClick={() => exportFile("xlsx")}>
+          <button
+            className="secondary"
+            disabled={invalid}
+            onClick={() => exportFile("xlsx")}
+          >
             {t("Eksporto Excel")}
           </button>
-          <button className="primary" onClick={() => exportFile("pdf")}>
+          <button
+            className="secondary"
+            disabled={invalid}
+            onClick={() => exportFile("pdf")}
+          >
             {t("PDF / Printo")}
           </button>
         </div>
       </div>
-      {error && (
-        <div className="error" role="alert">
-          {tm(error)}
-        </div>
-      )}
+      <Messages error={error} clearError={() => setError("")} />
       <section
         className="card report-filters"
         aria-label={t("Filtrat e raportit")}
       >
-        <div className="report-filter-toolbar">
-          <h2>{t("Filtrat e raportit")}</h2>
-          <button
-            className="text-button"
-            onClick={() => {
-              setCourseId("");
-              setGroupId("");
-              setPeriod("");
-              setMethod("");
-            }}
-          >
-            {t("Pastro filtrat")}
-          </button>
-        </div>
-        {kind === "financial" ? (
-          <>
-            <div
-              className="button-row report-presets"
-              aria-label={t("Periudha")}
-            >
-              {[
-                ["day", "Sot"],
-                ["month", "Ky muaj"],
-                ["year", "Ky vit"],
-              ].map(([mode, label]) => (
-                <button
-                  key={mode}
-                  className="secondary"
-                  aria-pressed={
-                    to === calendarDay() &&
-                    from ===
-                      (mode === "day"
-                        ? calendarDay()
-                        : mode === "month"
-                          ? calendarDay().slice(0, 7) + "-01"
-                          : calendarDay().slice(0, 4) + "-01-01")
-                  }
-                  onClick={() => preset(mode)}
-                >
-                  {t(label)}
-                </button>
-              ))}
-            </div>
-            <div className="report-filter-grid">
+        <div className="report-period">
+          <FilterTabs
+            label={t("Periudha")}
+            value={active ?? "custom"}
+            options={[
+              ["day", t("Sot")],
+              ["month", t("Ky muaj")],
+              ["year", t("Ky vit")],
+              ["custom", t("Zgjidh datat")],
+            ]}
+            onChange={choose}
+          />
+          {!active && (
+            <div className="report-dates">
               <label>
                 {t("Nga data")}
                 <DateInput
                   value={from}
-                  onChange={(e) => setFrom(e.target.value)}
+                  onChange={(e) => {
+                    setCustom(true);
+                    setFrom(e.target.value);
+                  }}
                 />
               </label>
               <label>
                 {t("Deri më")}
-                <DateInput value={to} onChange={(e) => setTo(e.target.value)} />
-              </label>
-              <label>
-                {t("Metoda")}
-                <select
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value)}
-                >
-                  <option value="">{t("Të gjitha metodat")}</option>
-                  <option value="CASH">{t("Para të gatshme")}</option>
-                  <option value="BANK">{t("Bankë")}</option>
-                </select>
+                <DateInput
+                  value={to}
+                  onChange={(e) => {
+                    setCustom(true);
+                    setTo(e.target.value);
+                  }}
+                />
               </label>
             </div>
-          </>
-        ) : (
-          <label>
-            {t("Muaji i faturimit")}
-            <input
-              type="month"
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-            />
-          </label>
+          )}
+        </div>
+        {invalid && (
+          <p className="field-error" role="alert">
+            {t("Data e fillimit duhet të jetë para përfundimit.")}
+          </p>
         )}
-        <div className="report-filter-grid report-course-filters">
+        <div className="report-filter-grid">
           <Lookup
             endpoint="/courses"
             label={t("Kursi")}
+            emptyLabel={t("Të gjitha kurset")}
             value={courseId}
             onChange={(id) => {
               setCourseId(id);
@@ -213,146 +172,155 @@ export default function Reports({ kind, initialPreset = "month" }) {
             }}
           />
           <Lookup
+            key={courseId}
             endpoint={"/groups" + (courseId ? "?courseId=" + courseId : "")}
             label={t("Grupi")}
+            emptyLabel={t("Të gjitha grupet")}
             value={groupId}
             onChange={setGroupId}
           />
+          <label>
+            {t("Metoda")}
+            <select value={method} onChange={(e) => setMethod(e.target.value)}>
+              <option value="">{t("Të gjitha metodat")}</option>
+              <option value="CASH">{t("Para të gatshme")}</option>
+              <option value="BANK">{t("Bankë")}</option>
+            </select>
+          </label>
         </div>
+        {filtered && (
+          <button
+            className="text-button"
+            onClick={() => {
+              setCourseId("");
+              setGroupId("");
+              setMethod("");
+            }}
+          >
+            {t("Pastro filtrat")}
+          </button>
+        )}
       </section>
-      <div className="payment-total card report-total">
-        <div>
-          <span>
-            {kind === "debts" ? t("Borxhi total") : t("Totali i arkëtuar")}
-          </span>
-          {kind === "financial" && (
-            <small>
-              {date(from)} – {date(to)}
-            </small>
-          )}
+      {data && (
+        <Totals
+          label={t("Totali i arkëtuar")}
+          items={[
+            [
+              from === to
+                ? t("Arkëtuar më {0}", [date(from)])
+                : t("Arkëtuar {0} – {1}", [date(from), date(to)]),
+              euro(data.total),
+            ],
+            ...(method
+              ? []
+              : [
+                  [t("Para të gatshme"), euro(byMethod("CASH"))],
+                  [t("Bankë"), euro(byMethod("BANK"))],
+                ]),
+          ]}
+        />
+      )}
+      {!data && !error && !invalid && (
+        <p className="empty" role="status">
+          {t("Duke ngarkuar…")}
+        </p>
+      )}
+      {data?.rows.length > 0 && (
+        <div className="report-breakdowns">
+          {[
+            ["courses", t("Sipas kursit")],
+            ["groups", t("Sipas grupit")],
+          ].map(([key, title]) => (
+            <Breakdown key={key} title={title} rows={data[key]} />
+          ))}
         </div>
-        <strong>{data?.total ?? "0.00"} €</strong>
-      </div>
-      {kind === "debts" ? (
-        <section className="card">
-          <div className="table-scroll">
+      )}
+      {data && (
+        <section className="card finance-list report-payments">
+          <div className="card-heading">
+            <h2>{t("Historiku i arkëtimeve")}</h2>
+          </div>
+          <div className="table-scroll stacked-table">
             <table>
               <thead>
                 <tr>
+                  <th>{t("Data")}</th>
                   <th>{t("Nxënësi")}</th>
-                  <th>{t("Borxhi")}</th>
-                  <th>{t("Faturat e papaguara")}</th>
+                  <th>{t("Kursi / Grupi")}</th>
+                  <th>{t("Metoda")}</th>
+                  <th>{t("Shuma")}</th>
+                  <th>{t("Përdoruesi")}</th>
                 </tr>
               </thead>
               <tbody>
-                {data?.items.map((r) => (
-                  <tr key={r.studentId}>
-                    <td>
-                      <StudentLink id={r.studentId}>
-                        {r.studentName}
-                      </StudentLink>
+                {rows.slice(0, visible).map((r) => (
+                  <tr key={r.payment + r.invoice}>
+                    <td data-label={t("Data")}>{date(r.date)}</td>
+                    <td data-label={t("Nxënësi")}>
+                      <div>
+                        <StudentLink id={r.studentId}>{r.student}</StudentLink>
+                        <small>
+                          {r.payment} · {r.invoice}
+                        </small>
+                      </div>
                     </td>
-                    <td>{r.amount} €</td>
-                    <td>
-                      {r.invoices.map((i) => (
-                        <button
-                          className="student-link debt-invoice-link"
-                          key={i.id}
-                          onClick={() => setInvoice(i.id)}
-                        >
-                          {i.number} · {i.period} · {i.courseName} /{" "}
-                          {i.groupName}
-                        </button>
-                      ))}
+                    <td data-label={t("Kursi / Grupi")}>
+                      <div>
+                        {r.course}
+                        <small>{r.group}</small>
+                      </div>
                     </td>
+                    <td data-label={t("Metoda")}>{methodName(r.method)}</td>
+                    <td data-label={t("Shuma")}>
+                      <strong className="money">{euro(r.amount)}</strong>
+                    </td>
+                    <td data-label={t("Përdoruesi")}>{r.user}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {data && !data.items.length && (
-            <div className="empty">{t("Nuk ka borxhe për këto filtra.")}</div>
+          {!rows.length && (
+            <div className="empty">{t("Nuk ka pagesa në këtë periudhë.")}</div>
+          )}
+          {rows.length > visible && (
+            <div className="pagination">
+              <span>{t("Shfaqen {0} nga {1}", [visible, rows.length])}</span>
+              <button
+                className="secondary"
+                onClick={() => setVisible(visible + PAGE)}
+              >
+                {t("Shfaq më shumë")}
+              </button>
+            </div>
           )}
         </section>
-      ) : (
-        <>
-          <div className="report-breakdowns">
-            {["courses", "groups", "methods"].map((key, i) => (
-              <section key={key} className="card breakdown">
-                <h2>
-                  {
-                    [t("Sipas kursit"), t("Sipas grupit"), t("Sipas metodës")][
-                      i
-                    ]
-                  }
-                </h2>
-                <div className="report-breakdown-list">
-                  {data?.[key]?.map((r) => (
-                    <div className="legend" key={r.name}>
-                      <span>
-                        {r.name === "CASH"
-                          ? t("Para të gatshme")
-                          : r.name === "BANK"
-                            ? t("Bankë")
-                            : r.name}
-                      </span>
-                      <strong>{r.amount} €</strong>
-                    </div>
-                  ))}
-                  {data && !data[key]?.length && (
-                    <p className="muted">{t("Pa të dhëna")}</p>
-                  )}
-                </div>
-              </section>
-            ))}
-          </div>
-          <section className="card">
-            <div className="card-heading">
-              <h2>{t("Historiku i arkëtimeve")}</h2>
-            </div>
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>{t("Data")}</th>
-                    <th>{t("Pagesa / Fatura")}</th>
-                    <th>{t("Nxënësi")}</th>
-                    <th>{t("Kursi / Grupi")}</th>
-                    <th>{t("Shuma")}</th>
-                    <th>{t("Përdoruesi")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data?.rows.map((r, i) => (
-                    <tr key={i}>
-                      <td>{r.date}</td>
-                      <td>
-                        {r.payment}
-                        <br />
-                        {r.invoice}
-                      </td>
-                      <td>
-                        <StudentLink id={r.studentId}>{r.student}</StudentLink>
-                      </td>
-                      <td>
-                        {r.course} / {r.group}
-                      </td>
-                      <td>{r.amount} €</td>
-                      <td>{r.user}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {data && !data.rows.length && (
-              <div className="empty">
-                {t("Nuk ka pagesa në këtë periudhë.")}
-              </div>
-            )}
-          </section>
-        </>
       )}
-      {invoice && <InvoiceDialog id={invoice} close={() => setInvoice(null)} />}
+      <IncomeChart />
     </div>
+  );
+}
+function Breakdown({ title, rows }) {
+  const [all, setAll] = useState(false);
+  const sorted = [...rows].sort((a, b) => Number(b.amount) - Number(a.amount));
+  return (
+    <section className="card breakdown">
+      <h2>{title}</h2>
+      <div className="report-breakdown-list">
+        {sorted.slice(0, all ? undefined : 6).map((r) => (
+          <div className="legend" key={r.id ?? r.name}>
+            <span>{r.name}</span>
+            <strong>{euro(r.amount)}</strong>
+          </div>
+        ))}
+      </div>
+      {sorted.length > 6 && (
+        <button className="text-button" onClick={() => setAll(!all)}>
+          {all
+            ? t("Shfaq më pak")
+            : t("Shfaq të gjitha ({0})", [sorted.length])}
+        </button>
+      )}
+    </section>
   );
 }

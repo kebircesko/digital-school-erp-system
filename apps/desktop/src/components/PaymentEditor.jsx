@@ -1,6 +1,7 @@
 import DateInput from "./DateInput";
 import { t, tm } from "../services/i18n.js";
 import { useState, useEffect } from "react";
+import { X } from "lucide-react";
 
 import { useDialog } from "../hooks/useDialog";
 import { usePaymentFocus } from "../hooks/usePaymentFocus";
@@ -10,18 +11,19 @@ import Lookup from "./Lookup";
 import AttendanceSummary from "./AttendanceSummary";
 
 import { calendarDay, monthLabel } from "../services/format";
+import {
+  centsMoney as amount,
+  moneyCents as cents,
+  moneyInput,
+} from "../services/money.mjs";
 
-function cents(value) {
-  if (!/^\d{1,9}(\.\d{1,2})?$/.test(value)) return null;
-  const [whole, decimal = ""] = value.split(".");
-  return BigInt(whole) * 100n + BigInt(decimal.padEnd(2, "0"));
-}
-function amount(value) {
-  return `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
-}
-
-export function PaymentEditor({ close, saved }) {
-  const [studentId, setStudentId] = useState(""),
+export function PaymentEditor({
+  close,
+  saved,
+  initialStudentId = "",
+  initialLabel = "",
+}) {
+  const [studentId, setStudentId] = useState(initialStudentId),
     [invoices, setInvoices] = useState([]),
     [allocations, setAllocations] = useState({}),
     [method, setMethod] = useState("CASH"),
@@ -79,17 +81,50 @@ export function PaymentEditor({ close, saved }) {
     (sum, a) => sum + (cents(a) ?? 0n),
     0n,
   );
-  function blocked(invoice) {
-    return invoices.some(
-      (older) =>
-        older.period < invoice.period &&
-        (cents(allocations[older.id] ?? "0") ?? 0n) <
-          cents(older.amount) - cents(older.paidAmount),
+  const left = (invoice) => cents(invoice.amount) - cents(invoice.paidAmount);
+  const paying = (invoice) => cents(allocations[invoice.id] ?? "0") ?? 0n;
+  const months = [...new Set(invoices.map((row) => row.period))].map(
+    (period) => {
+      const rows = invoices.filter((row) => row.period === period);
+      return {
+        period,
+        rows,
+        balance: rows.reduce((sum, row) => sum + left(row), 0n),
+        selected: rows.some((row) => row.id in allocations),
+        // Muaji i parë më i vjetër që nuk mbulohet plotësisht nga kjo pagesë.
+        waitsFor: invoices.find(
+          (older) => older.period < period && paying(older) < left(older),
+        )?.period,
+      };
+    },
+  );
+  const selectedMonths = months.filter((month) => month.selected);
+  const debt = months.reduce((sum, month) => sum + month.balance, 0n);
+  const invalidOrder = months.some((month) => month.selected && month.waitsFor);
+  const tooMuch = invoices.some((invoice) => paying(invoice) > left(invoice));
+  const fill = (rows) =>
+    Object.fromEntries(rows.map((row) => [row.id, amount(left(row))]));
+  function toggleMonth(month, checked) {
+    // Heqja e një muaji heq edhe muajt pas tij, se paguhen me radhë.
+    setAllocations((previous) =>
+      checked
+        ? { ...previous, ...fill(month.rows) }
+        : Object.fromEntries(
+            Object.entries(previous).filter(
+              ([id]) =>
+                invoices.find((row) => row.id === id).period < month.period,
+            ),
+          ),
     );
   }
-  const invalidOrder = invoices.some(
-    (invoice) => invoice.id in allocations && blocked(invoice),
-  );
+  function toggleInvoice(invoice, checked) {
+    setAllocations((previous) => {
+      const next = { ...previous };
+      if (checked) next[invoice.id] = amount(left(invoice));
+      else delete next[invoice.id];
+      return next;
+    });
+  }
   async function submit(event) {
     event.preventDefault();
     setBusy(true);
@@ -133,13 +168,61 @@ export function PaymentEditor({ close, saved }) {
       setBusy(false);
     }
   }
+  const firstBlocked = months.find((month) => month.waitsFor);
+  const invoiceInfo = (invoice) => (
+    <small>
+      {invoice.courseName} · {invoice.number}
+      {cents(invoice.paidAmount) > 0n &&
+        " · " +
+          t("paguar {0} € nga {1} €", [
+            amount(cents(invoice.paidAmount)),
+            amount(cents(invoice.amount)),
+          ])}
+    </small>
+  );
+  const amountField = (invoice) => {
+    const rest = left(invoice) - paying(invoice);
+    return (
+      <div className="pay-field">
+        <span className="amount-field">
+          <input
+            ref={invoice.id === firstAllocatedId ? amountRef : null}
+            aria-label={t("Shuma për {0}", [invoice.number])}
+            inputMode="decimal"
+            pattern="[0-9]+([.][0-9]{1,2})?"
+            required
+            value={allocations[invoice.id]}
+            onChange={(e) =>
+              setAllocations({
+                ...allocations,
+                [invoice.id]: moneyInput(e.target.value),
+              })
+            }
+          />
+          €
+        </span>
+        {rest !== 0n && (
+          <small className={rest < 0n ? "pay-error" : ""}>
+            {rest < 0n
+              ? t("Më shumë se borxhi ({0} €)", [amount(left(invoice))])
+              : t("Mbeten {0} € borxh", [amount(rest)])}
+          </small>
+        )}
+      </div>
+    );
+  };
   return (
     <div className="modal-backdrop">
-      <section className="modal wide" role="dialog" aria-modal="true">
+      <section
+        className="modal payment-editor"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Regjistro pagesë")}
+      >
         <div className="modal-heading">
           <h2>{t("Regjistro pagesë")}</h2>
-          <button disabled={busy} onClick={close}>
-            ×
+          <button aria-label={t("Mbyll")} disabled={busy} onClick={close}>
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
         <form onSubmit={submit}>
@@ -147,116 +230,169 @@ export function PaymentEditor({ close, saved }) {
             <Lookup
               endpoint="/students"
               label={t("Nxënësi")}
+              initialLabel={initialLabel}
               value={studentId}
               onChange={setStudentId}
             />
-            <div className="form-grid spaced">
-              <label>
-                {t("Metoda")}
-                <select
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value)}
-                >
-                  <option value="CASH">{t("Para të gatshme")}</option>
-                  <option value="BANK">{t("Bankë")}</option>
-                </select>
-              </label>
-              <label>
-                {t("Data e pagesës")}
-                <DateInput
-                  required
-                  value={paidAt}
-                  onChange={(e) => setPaidAt(e.target.value)}
-                />
-              </label>
-            </div>
-            <h3 className="section-label">
-              {t("Muajt e papaguar · më i vjetri i pari")}
-            </h3>
             {loading && (
-              <p role="status">{t("Duke kontrolluar muajt e papaguar…")}</p>
-            )}
-            {invoices.length > 0 && (
-              <p className="payment-order-note">
-                {t(
-                  "Mbyllni fillimisht {0}. Për të përfshirë muajin tjetër, mbuloni plotësisht faturat e muajve më të vjetër.",
-                  [monthLabel(invoices[0].period)],
-                )}
+              <p role="status" className="spaced">
+                {t("Duke kontrolluar muajt e papaguar…")}
               </p>
             )}
-            {invoices.map((i) => {
-              const balance = amount(
-                (cents(i.amount) ?? 0n) - (cents(i.paidAmount) ?? 0n),
-              );
-              return (
-                <div className="allocation-row" key={i.id}>
-                  <label className="checkbox-label">
-                    <input
-                      type="checkbox"
-                      disabled={!(i.id in allocations) && blocked(i)}
-                      checked={i.id in allocations}
-                      onChange={(e) =>
-                        setAllocations((previous) => {
-                          const next = {
-                            ...previous,
-                          };
-                          if (e.target.checked) next[i.id] = balance;
-                          else delete next[i.id];
-                          return next;
-                        })
-                      }
-                    />
-                    {monthLabel(i.period)} · {i.number}
-                    <small>{t("Mbetja: {0} €", [balance])}</small>
-                  </label>
-                  {i.id in allocations && (
-                    <input
-                      ref={i.id === firstAllocatedId ? amountRef : null}
-                      aria-label={t("Shuma për {0}", [i.number])}
-                      inputMode="decimal"
-                      pattern="[0-9]+([.][0-9]{1,2})?"
-                      required
-                      value={allocations[i.id]}
-                      onChange={(e) =>
-                        setAllocations({
-                          ...allocations,
-                          [i.id]: e.target.value,
-                        })
-                      }
-                    />
+            {!studentId && (
+              <p className="payment-hint">
+                {t("Zgjidhni nxënësin për t'i parë muajt e papaguar.")}
+              </p>
+            )}
+            {studentId && !loading && !error && !invoices.length && (
+              <p className="payment-hint">
+                {t("Nuk ka fatura të papaguara për këtë nxënës.")}
+              </p>
+            )}
+            {months.length > 0 && (
+              <section
+                className="payment-months"
+                aria-label={t("Cilët muaj po paguhen?")}
+              >
+                <div className="payment-months-heading">
+                  <div>
+                    <h3>{t("Cilët muaj po paguhen?")}</h3>
+                    <p>{t("Borxhi gjithsej: {0} €", [amount(debt)])}</p>
+                  </div>
+                  {months.length > 1 && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={total === debt && !invalidOrder && !tooMuch}
+                      onClick={() => setAllocations(fill(invoices))}
+                    >
+                      {t("Paguaj të gjithë muajt")}
+                    </button>
                   )}
                 </div>
-              );
-            })}
-            {studentId && !loading && !error && !invoices.length && (
-              <p>{t("Nuk ka fatura të papaguara për këtë nxënës.")}</p>
+                <div className="pay-list">
+                  {months.map((month) => {
+                    const single = month.rows.length === 1;
+                    return (
+                      <div key={month.period} className="allocation-row">
+                        <div className="pay-row">
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={month.selected}
+                              disabled={
+                                !month.selected && Boolean(month.waitsFor)
+                              }
+                              onChange={(e) =>
+                                toggleMonth(month, e.target.checked)
+                              }
+                            />
+                            <span>
+                              <strong>{monthLabel(month.period)}</strong>
+                              {single && invoiceInfo(month.rows[0])}
+                            </span>
+                          </label>
+                          {single && month.selected ? (
+                            amountField(month.rows[0])
+                          ) : (
+                            <b>{amount(month.balance)} €</b>
+                          )}
+                        </div>
+                        {/* Arsyeja shkruhet vetëm te muaji i parë i bllokuar. */}
+                        {month.waitsFor &&
+                          (month.selected || month === firstBlocked) && (
+                            <p className={month.selected ? "pay-error" : ""}>
+                              {t("Së pari duhet paguar plotësisht {0}.", [
+                                monthLabel(month.waitsFor),
+                              ])}
+                            </p>
+                          )}
+                        {!single &&
+                          month.selected &&
+                          month.rows.map((i) => (
+                            <div className="pay-row pay-sub-row" key={i.id}>
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={i.id in allocations}
+                                  onChange={(e) =>
+                                    toggleInvoice(i, e.target.checked)
+                                  }
+                                />
+                                <span>{invoiceInfo(i)}</span>
+                              </label>
+                              {i.id in allocations ? (
+                                amountField(i)
+                              ) : (
+                                <span>{amount(left(i))} €</span>
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
             )}
-            <AttendanceSummary
-              key={`${studentId}:${invoices[0]?.period ?? ""}`}
-              studentId={studentId}
-              initialPeriod={invoices[0]?.period}
-              disabled={busy}
-            />
-            <label className="spaced">
-              {t("Shënime")}
-              <textarea
-                rows={2}
-                maxLength={500}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </label>
-            <div className="payment-total">
-              {t("Totali i pagesës ")}
-              <strong>{amount(total)} €</strong>
-            </div>
+            {invoices.length > 0 && (
+              <>
+                <div className="form-grid spaced">
+                  <label>
+                    {t("Mënyra e pagesës")}
+                    <select
+                      value={method}
+                      onChange={(e) => setMethod(e.target.value)}
+                    >
+                      <option value="CASH">{t("Para të gatshme")}</option>
+                      <option value="BANK">{t("Bankë")}</option>
+                    </select>
+                  </label>
+                  <label>
+                    {t("Data e pagesës")}
+                    <DateInput
+                      required
+                      max={calendarDay()}
+                      value={paidAt}
+                      onChange={(e) => setPaidAt(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <details className="payment-extra">
+                  <summary>{t("Shto shënim")}</summary>
+                  <textarea
+                    aria-label={t("Shënime")}
+                    rows={2}
+                    maxLength={500}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                </details>
+                <details className="payment-extra">
+                  <summary>{t("Shiko vijueshmërinë")}</summary>
+                  <AttendanceSummary
+                    key={`${studentId}:${invoices[0]?.period ?? ""}`}
+                    studentId={studentId}
+                    initialPeriod={invoices[0]?.period}
+                    disabled={busy}
+                  />
+                </details>
+              </>
+            )}
           </fieldset>
           {error && (
             <div className="error" role="alert">
               {tm(error)}
             </div>
           )}
-          <div className="modal-actions">
+          <div className="modal-actions payment-actions">
+            <div className="payment-total" aria-live="polite">
+              <span>
+                {selectedMonths.length
+                  ? selectedMonths.map((m) => monthLabel(m.period)).join(", ")
+                  : t("Asnjë muaj i zgjedhur")}
+              </span>
+              <strong>{amount(total)} €</strong>
+            </div>
             <button
               type="button"
               className="secondary"
@@ -267,7 +403,9 @@ export function PaymentEditor({ close, saved }) {
             </button>
             <button
               className="primary"
-              disabled={busy || loading || invalidOrder || total === 0n}
+              disabled={
+                busy || loading || invalidOrder || tooMuch || total === 0n
+              }
             >
               {busy ? t("Duke regjistruar…") : t("Regjistro pagesën")}
             </button>

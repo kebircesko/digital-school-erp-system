@@ -230,53 +230,6 @@ button.secondary[aria-pressed="true"]:hover:not(:disabled) {
   }
 }
 @media (max-width: 650px) {
-  .app-shell {
-    flex-direction: column;
-  }
-  .sidebar {
-    position: static;
-    width: 100%;
-    padding: 14px 16px;
-    gap: 12px;
-  }
-  .sidebar .brand strong {
-    font-size: 12px;
-  }
-  .sidebar .workspace {
-    display: none;
-  }
-  .sidebar nav {
-    min-height: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    overflow: visible;
-  }
-  .sidebar nav > button {
-    flex: 1 1 auto;
-    justify-content: center;
-  }
-  .sidebar nav button {
-    padding: 9px 10px;
-    gap: 7px;
-  }
-  .nav-group {
-    flex: 1 1 100%;
-    margin-top: 0;
-    padding-top: 0;
-  }
-  .nav-group summary {
-    padding: 8px 10px;
-  }
-  .nav-group button {
-    display: inline-flex;
-    width: auto;
-    margin: 3px;
-  }
-  .sidebar .profile {
-    margin-top: 0;
-    padding-top: 10px;
-  }
   .main-area {
     margin-left: 0;
     width: 100%;

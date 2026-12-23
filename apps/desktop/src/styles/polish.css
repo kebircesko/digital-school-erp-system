@@ -1,0 +1,1275 @@
+/* Rregullime të përbashkëta të pamjes. Ngjyrat vijnë nga variablat e markës. */
+
+/* --- Koka e faqes: gjithmonë e dukshme, me veprimet kryesore --- */
+.main-area > header {
+  position: sticky;
+  top: 0;
+  z-index: 5; /* nën dritaret modale */
+}
+.header-title {
+  flex: 1;
+  min-width: 0;
+}
+.header-tools {
+  flex-wrap: nowrap;
+}
+.header-tools .quick-access {
+  flex: none;
+}
+.header-tools .chatbot-launcher,
+.header-tools .billing-alert,
+.header-tools .quick-create > .primary {
+  min-height: 36px;
+}
+.page-heading h1 {
+  text-wrap: balance;
+}
+footer {
+  font-size: 11px;
+}
+
+/* --- Tabelat --- */
+main td small {
+  font-size: 11px;
+}
+.resource-table th:first-child,
+.resource-table td:first-child,
+.invoice-list th:first-child,
+.invoice-list td:first-child {
+  padding-left: 16px;
+}
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+.pagination {
+  border-top: 1px solid var(--border);
+}
+.row-actions > .primary,
+.row-actions > .secondary,
+.invoice-list .row-actions > .pay-invoice {
+  min-height: 34px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.invoice-list .table-toolbar select {
+  margin-left: 0;
+}
+.admin-tasks > label {
+  max-width: 260px;
+}
+
+/* --- Profili: nota nuk pritet në anë --- */
+.student-extra-card table {
+  white-space: normal;
+}
+.student-extra-card td {
+  padding: 8px 6px;
+}
+.student-extra-card td:first-child,
+.student-extra-card td:last-child {
+  white-space: nowrap;
+}
+
+/* --- Pamja e errët: butonat dhe statuset lexohen qartë --- */
+.dark .primary,
+.dark button.secondary[aria-pressed="true"],
+.dark .student-quick-filters [aria-pressed="true"],
+.dark .invoice-list .row-actions .pay-invoice {
+  background: #4141a8;
+  border-color: #4141a8;
+  color: #fff;
+}
+.dark .primary:hover:not(:disabled),
+.dark .invoice-list .row-actions .pay-invoice:hover:not(:disabled) {
+  background: #5050bd;
+}
+.dark .invoice-state.paid {
+  background: rgba(46, 160, 120, 0.16);
+  color: #6fd3ad;
+}
+.dark .invoice-state.unpaid,
+.dark .invoice-state.void {
+  background: rgba(220, 70, 80, 0.18);
+  color: #f19aa1;
+}
+.dark .badge.active {
+  background: rgba(46, 160, 120, 0.16);
+  color: #6fd3ad;
+}
+.dark .stat-icon {
+  color: #b4b4e0;
+}
+.dark .stat-icon.green {
+  background: rgba(46, 160, 120, 0.16);
+  color: #6fd3ad;
+}
+.dark .auto-reminders .auto-reminders-warning,
+.dark .task-due {
+  color: #f19aa1;
+}
+
+@media (max-width: 650px) {
+  .main-area > header {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .main-area > header .header-tools {
+    width: auto;
+    gap: 6px;
+  }
+  .header-title,
+  .create-label {
+    display: none;
+  }
+  .main-area > header .header-tools {
+    margin-left: auto;
+  }
+  .header-tools .quick-create .quick-results {
+    min-width: 220px;
+  }
+  .schedule-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Listat kryesore shfaqen si karta, pa rrëshqitje anash. */
+  .invoice-list table,
+  .student-table table,
+  .payment-reminders table {
+    display: block;
+    min-width: 0;
+    white-space: normal;
+  }
+  .invoice-list thead,
+  .student-table thead,
+  .payment-reminders thead {
+    display: none;
+  }
+  .invoice-list tbody,
+  .student-table tbody,
+  .payment-reminders tbody {
+    display: block;
+    border-top: 1px solid var(--border);
+  }
+  .invoice-list tbody tr,
+  .student-table tbody tr,
+  .payment-reminders tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    align-items: center;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .invoice-list tbody td,
+  .student-table tbody td,
+  .payment-reminders tbody td {
+    position: static;
+    padding: 0;
+    border: 0;
+    width: auto;
+  }
+  .invoice-list tbody td:first-child {
+    padding-left: 0;
+  }
+  .invoice-list tbody td:nth-child(2n),
+  .invoice-list tbody td:nth-child(5) {
+    text-align: right;
+  }
+  .invoice-list tbody td:nth-child(1) {
+    grid-area: 1 / 1;
+  }
+  .invoice-list tbody td:nth-child(2) {
+    grid-area: 2 / 1;
+    text-align: left;
+  }
+  .invoice-list tbody td:nth-child(3) {
+    grid-area: 3 / 1;
+  }
+  .invoice-list tbody td:nth-child(4) {
+    grid-area: 2 / 2;
+    font-size: 14px;
+    font-weight: 650;
+  }
+  .invoice-list tbody td:nth-child(5) {
+    grid-area: 1 / 2;
+  }
+  .invoice-list tbody td:nth-child(6) {
+    grid-area: 3 / 2;
+  }
+  .student-table tbody td:nth-child(2) {
+    display: none;
+  }
+  .student-table tbody td:nth-child(6) {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+  .student-table tbody td:nth-child(3) {
+    grid-area: 2 / 1;
+  }
+  .student-table tbody td:nth-child(4) {
+    grid-area: 2 / 2;
+    text-align: right;
+  }
+  .student-table tbody td:nth-child(5) {
+    grid-area: 3 / 1;
+  }
+  .student-table tbody td:nth-child(7) {
+    grid-area: 3 / 2;
+  }
+  .payment-reminders tbody td:nth-child(5) {
+    display: none;
+  }
+  .payment-reminders tbody td:nth-child(4) {
+    grid-area: 1 / 2;
+    font-size: 14px;
+    font-weight: 650;
+    text-align: right;
+  }
+  .payment-reminders tbody td:nth-child(6) {
+    grid-column: 1 / -1;
+  }
+
+  /* Listat e tjera: emri i kolonës majtas, vlera djathtas. */
+  .stacked-table table {
+    display: block;
+    min-width: 0;
+    white-space: normal;
+  }
+  .stacked-table thead {
+    display: none;
+  }
+  .stacked-table tbody {
+    display: block;
+    border-top: 1px solid var(--border);
+  }
+  .stacked-table tbody tr {
+    display: grid;
+    gap: 8px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .stacked-table tbody td,
+  .stacked-table tbody td:first-child {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    width: auto;
+    padding: 0;
+    border: 0;
+    text-align: right;
+  }
+  .stacked-table tbody td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--muted);
+    font-size: 11px;
+    text-align: left;
+  }
+  .stacked-table tbody td:last-child:not([data-label]) {
+    justify-content: flex-end;
+  }
+  .stacked-table .audit-details {
+    max-width: none;
+    overflow-wrap: anywhere;
+  }
+  .stacked-table .row-actions button {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .stacked-table .row-actions .action-menu button {
+    border: 0;
+  }
+}
+
+.voided-note {
+  color: var(--danger, #b42318);
+}
+
+.duplicate-panel {
+  flex-shrink: 0;
+  max-height: 35vh;
+  overflow-y: auto;
+}
+.duplicate-panel > * {
+  margin: 12px 0 0;
+}
+
+/* --- Regjistro pagesë: një kartë për çdo muaj --- */
+.payment-hint {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.payment-months {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0 24px;
+}
+.payment-months-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.payment-months-heading h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.payment-months-heading p,
+.pay-month > p,
+.pay-month small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.payment-months-heading p {
+  margin-top: 4px;
+}
+.pay-month {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 16px;
+}
+.pay-month.selected {
+  border-color: var(--accent, #6366b5);
+  background: var(--soft);
+}
+.outstanding-month .pay-month-head {
+  cursor: default;
+}
+.pay-month.outstanding-month > p,
+.outstanding-month .pay-invoice-line,
+.invoice-payment-form .pay-invoice-line {
+  margin-left: 0;
+}
+.outstanding-month .pay-invoice-line > span:first-child {
+  flex: 1;
+}
+.pay-month-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+.pay-month-head:has(input:disabled) {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.pay-month-head strong {
+  flex: 1;
+}
+.pay-month-head span {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pay-month > p,
+.pay-invoice-line {
+  margin: 0;
+  margin-left: 30px;
+}
+.pay-month > p {
+  margin-top: -6px;
+  padding-bottom: 10px;
+}
+.pay-invoice-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 14px;
+  font-size: 13px;
+}
+.pay-invoice-line small {
+  display: block;
+  margin-top: 3px;
+}
+.pay-invoice-line .checkbox-label {
+  gap: 10px;
+  font-weight: 400;
+}
+.pay-amount {
+  flex: none;
+  text-align: right;
+}
+.pay-amount > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pay-amount input {
+  width: 110px;
+  text-align: right;
+  font-weight: 600;
+}
+.pay-line-balance {
+  color: var(--muted);
+}
+.pay-month .pay-month-error {
+  color: var(--danger, #b42318);
+}
+.dark .pay-month .pay-month-error {
+  color: #ff9d94;
+}
+.payment-extra {
+  margin-top: 18px;
+}
+.payment-extra summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.payment-actions {
+  align-items: center;
+}
+.payment-total {
+  flex: 1;
+  min-width: 0;
+}
+.payment-total span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.payment-total strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .payment-actions {
+    flex-wrap: wrap;
+  }
+  .payment-total {
+    flex-basis: 100%;
+  }
+  .payment-months-heading {
+    flex-wrap: wrap;
+  }
+  .pay-month {
+    padding: 0 12px;
+  }
+  .pay-invoice-line {
+    margin-left: 0;
+  }
+}
+
+.invoice-dialog-body .invoice-payment-form {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.invoice-payment-form > h3 {
+  margin-bottom: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.pay-older-note {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--soft);
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+/* --- Profili i nxënësit --- */
+.profile-section {
+  margin: 26px 0;
+}
+.profile-section > h3 {
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.profile-row > div {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.profile-row small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.profile-row .text-button {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.profile-row > strong {
+  min-width: 76px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.profile-row .invoice-state {
+  margin-left: 0;
+}
+.profile-more {
+  margin-top: 12px;
+}
+@media (max-width: 480px) {
+  .profile-row {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .profile-row > div {
+    flex-basis: 100%;
+  }
+  .profile-row > strong {
+    margin-left: auto;
+  }
+}
+
+/* --- Faturat: përgatitja, lista dhe pagesat --- */
+.list-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin-bottom: 18px;
+}
+.list-totals span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.list-totals strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.list-totals .debt {
+  color: #b42318;
+}
+.dark .list-totals .debt {
+  color: #ff9d94;
+}
+.month-filter {
+  display: flex;
+  gap: 6px;
+}
+.finance-list .billing-filter-tabs,
+.monthly-invoices .billing-filter-tabs {
+  padding: 0 16px 16px;
+}
+.finance-list .billing-filter-tabs button[aria-pressed="true"] {
+  background: var(--navy);
+  color: #fff;
+}
+.finance-list .table-scroll {
+  border-top: 1px solid var(--border);
+}
+.list-note {
+  margin: 0 16px 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.finance-list .money {
+  font-variant-numeric: tabular-nums;
+}
+.payment-list table {
+  min-width: 760px;
+  white-space: normal;
+}
+.payment-list td small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.payment-list .invoice-state {
+  margin: 0 6px 0 0;
+}
+.payment-list .row-actions {
+  justify-content: flex-start;
+}
+.cancelled-row .money {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.paid-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.paid-months button {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--text);
+  font-size: 12px;
+}
+.paid-months button:hover {
+  background: var(--hover);
+}
+.month-choice {
+  display: flex;
+  gap: 8px;
+}
+.month-choice button {
+  display: block;
+  padding: 9px 14px;
+  text-align: left;
+}
+.month-choice strong {
+  display: block;
+  font-size: 13px;
+}
+.month-choice small {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.billing-month > label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.billing-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.billing-count strong {
+  color: var(--text);
+  font-size: 18px;
+}
+.billing-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.monthly-invoices .billing-review-filters {
+  border-bottom: 0;
+}
+.billing-review-filters > select {
+  max-width: 240px;
+}
+.import-students {
+  padding: 0 16px 16px;
+  font-size: 13px;
+}
+.import-students summary {
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+.monthly-invoices .batch-invoice-actions {
+  position: sticky;
+  top: var(--header-height, 68px);
+  z-index: 3;
+  border-top: 1px solid var(--border);
+}
+.batch-invoice-actions .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.batch-invoice-actions strong {
+  color: var(--text);
+}
+.batch-col-price {
+  width: 250px;
+}
+.monthly-invoices .batch-invoice-table tr.selected {
+  background: var(--soft);
+}
+.batch-price {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.monthly-invoices .batch-invoice-table .batch-price input {
+  width: 92px;
+  text-align: right;
+  font-weight: 600;
+}
+.monthly-invoices .batch-invoice-table .batch-price small {
+  margin: 0;
+}
+.monthly-invoices .batch-invoice-table .batch-reason {
+  margin-top: 8px;
+}
+.batch-row-details button {
+  margin-top: 10px;
+}
+.batch-progress progress {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  accent-color: var(--navy);
+}
+@media (max-width: 650px) {
+  .month-choice {
+    flex: 1 1 100%;
+  }
+  .month-choice button {
+    flex: 1;
+  }
+  .billing-review-filters > select {
+    max-width: none;
+  }
+  .billing-count {
+    margin-left: 0;
+  }
+  .payment-list table,
+  .payment-list tbody {
+    display: block;
+    min-width: 0;
+  }
+  .payment-list thead {
+    display: none;
+  }
+  .payment-list tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .payment-list tbody td,
+  .payment-list tbody td:first-child {
+    padding: 0;
+    border: 0;
+  }
+  .payment-list tbody td:nth-child(2) {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .payment-list tbody td:nth-child(3) {
+    grid-area: 3 / 1;
+  }
+  .payment-list tbody td:nth-child(4) {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+  .payment-list tbody td:nth-child(5) {
+    grid-area: 3 / 2;
+  }
+}
+.finance-list .row-actions .secondary {
+  color: var(--text);
+}
+.attendance-disclosure {
+  margin: 0 0 18px;
+}
+.monthly-invoices .billing-month {
+  padding-bottom: 4px;
+}
+.billing-waiting {
+  margin-top: 12px;
+  margin-bottom: 0;
+}
+
+/* --- Borxhet --- */
+.debt-list table {
+  min-width: 760px;
+  white-space: normal;
+}
+.debt-list td small,
+.report-payments td small,
+.resource-table td small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.debt-list .row-actions {
+  justify-content: flex-start;
+}
+.debt-list td:nth-child(3),
+.debt-list td:nth-child(4),
+.resource-table .money {
+  white-space: nowrap;
+}
+.debt-list .pay-invoice {
+  min-height: 34px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.dark .debt-list .pay-invoice {
+  background: #4141a8;
+}
+.paid-months .late {
+  background: #fdeceb;
+  color: #a4231a;
+}
+.dark .paid-months .late {
+  background: rgba(220, 70, 80, 0.18);
+  color: #f19aa1;
+}
+.debt-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+.debt-filters > .button-row {
+  gap: 16px;
+  padding: 0 16px 16px;
+}
+.debt-course-filters {
+  padding: 0 16px 16px;
+}
+.pagination > .secondary {
+  min-height: 34px;
+}
+
+/* --- Raportet --- */
+.report-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 24px;
+  margin-bottom: 16px;
+}
+.report-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.report-period .billing-filter-tabs button[aria-pressed="true"],
+.admin-tasks .billing-filter-tabs button[aria-pressed="true"] {
+  background: var(--navy);
+  color: #fff;
+}
+.report-filters > .text-button {
+  margin-top: 12px;
+}
+.breakdown > .text-button {
+  margin-top: 10px;
+}
+.reports-page .income-chart {
+  margin-top: 22px;
+}
+.reports-page .list-totals {
+  margin: 24px 0;
+}
+
+/* --- Mbyllja e arkës --- */
+.page-heading .cash-date {
+  margin: 0;
+}
+.cash-form {
+  max-width: 640px;
+}
+.cash-line {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.cash-line small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.cash-line strong {
+  font-variant-numeric: tabular-nums;
+}
+.cash-line.total strong {
+  font-size: 20px;
+}
+.cash-form .cash-line input {
+  flex: none;
+  width: 130px;
+  text-align: right;
+  font-weight: 600;
+}
+.cash-result {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.cash-result.ok {
+  background: rgba(46, 160, 120, 0.14);
+  color: #17694b;
+}
+.cash-result.off {
+  background: #fdeceb;
+  color: #a4231a;
+}
+.dark .cash-result.ok {
+  color: #6fd3ad;
+}
+.dark .cash-result.off {
+  background: rgba(220, 70, 80, 0.18);
+  color: #f19aa1;
+}
+
+/* --- Dritaret dhe faqet e tjera --- */
+.modal.small > p {
+  margin-bottom: 14px;
+  line-height: 1.5;
+}
+.whatsapp-dialog .reminder-preview {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+}
+.resource-table .row-actions .secondary {
+  white-space: nowrap;
+}
+.workflow-review dl {
+  margin: 14px 0;
+}
+.workflow-review dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.workflow-review dt {
+  color: var(--muted);
+}
+.workflow-review dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.quality-card > .quality-ok {
+  color: #17694b;
+}
+.dark .quality-card > .quality-ok {
+  color: #6fd3ad;
+}
+.backup-notes summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.score-table {
+  max-width: 560px;
+}
+.score-table input {
+  width: 90px;
+  text-align: right;
+}
+.score-table input[aria-invalid="true"] {
+  border-color: #b42318;
+}
+@media (max-width: 650px) {
+  .debt-list table,
+  .debt-list tbody {
+    display: block;
+    min-width: 0;
+  }
+  .debt-list thead {
+    display: none;
+  }
+  .debt-list tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .debt-list tbody td,
+  .debt-list tbody td:first-child {
+    padding: 0;
+    border: 0;
+  }
+  .debt-list tbody td:nth-child(2) {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .debt-list tbody td:nth-child(3) {
+    grid-area: 3 / 1;
+  }
+  .debt-list tbody td:nth-child(4) {
+    grid-area: 1 / 2;
+    font-size: 15px;
+    text-align: right;
+  }
+  .debt-list tbody td:nth-child(5) {
+    grid-area: 3 / 2;
+  }
+}
+@media (min-width: 651px) {
+  .reports-page .report-breakdowns,
+  .quality-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.admin-tasks > .billing-filter-tabs {
+  margin-bottom: 14px;
+}
+.debt-filters .text-button {
+  color: var(--text);
+}
+/* Kolona e veprimeve merr vendin që i duhet, pa u prerë. */
+@media (min-width: 651px) {
+  .resource-table {
+    table-layout: auto;
+  }
+  .resource-table td:last-child,
+  .resource-table th:last-child {
+    width: 1%;
+    white-space: nowrap;
+  }
+}
+.discount-duration small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* --- Formulari "Regjistro faturën" --- */
+.invoice-summary {
+  margin-top: 18px;
+  padding: 4px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.invoice-summary > * {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  font-size: 13px;
+}
+.invoice-summary > * + * {
+  border-top: 1px solid var(--border);
+}
+.invoice-summary > div > span:first-child {
+  color: var(--muted);
+}
+.invoice-summary strong {
+  text-align: right;
+  font-weight: 600;
+}
+.invoice-summary strong > span,
+.invoice-summary small {
+  display: block;
+  font-weight: 400;
+}
+.invoice-summary small {
+  color: var(--muted);
+}
+.invoice-summary > .invoice-amount {
+  flex-direction: row;
+  font-weight: 600;
+}
+.new-invoice > .modal-heading {
+  align-items: center;
+}
+.amount-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+.invoice-amount .amount-field input {
+  width: 120px;
+  margin: 0;
+  text-align: right;
+  font-size: 18px;
+  font-weight: 700;
+}
+.other-months {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.other-months button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.stacked-fields {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.discount-edit {
+  padding: 0;
+  font-size: 12px;
+}
+/* Butoni × ishte shumë i vogël, dhe shiriti i lëvizjes i priste këndet. */
+.modal-heading > button {
+  font-size: 20px;
+  line-height: 1;
+}
+.modal::-webkit-scrollbar {
+  width: 10px;
+}
+.modal::-webkit-scrollbar-track {
+  margin-block: 14px;
+  background: transparent;
+}
+.modal::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: var(--muted) content-box;
+}
+/* Rriten kur ngarkohen të dhënat: maja rri në vend që butonat të mos ikin nën maus. */
+.profile-dialog,
+.payment-editor,
+.new-invoice {
+  align-self: flex-start;
+}
+
+/* --- Formulari "Regjistro pagesë": një rresht për çdo muaj --- */
+.payment-editor > .modal-heading {
+  align-items: center;
+}
+.pay-list {
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.pay-list > * + * {
+  border-top: 1px solid var(--border);
+}
+.pay-list .allocation-row {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+.pay-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 0;
+  font-size: 14px;
+}
+.pay-row > label {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.pay-row > label:has(input:disabled) {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.pay-row > b,
+.pay-row > span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pay-row small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.pay-row input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  accent-color: var(--navy);
+}
+.dark .pay-row input[type="checkbox"] {
+  accent-color: #8d90e8;
+}
+.pay-sub-row {
+  min-height: 0;
+  padding: 0 0 12px 30px;
+}
+.pay-field {
+  flex: none;
+  text-align: right;
+}
+.pay-field .amount-field {
+  justify-content: flex-end;
+}
+.pay-field .amount-field input {
+  width: 110px;
+  margin: 0;
+  text-align: right;
+  font-weight: 700;
+}
+.pay-list p {
+  margin: -6px 0 12px 30px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pay-list .pay-error {
+  color: var(--danger, #b42318);
+}
+.dark .pay-list .pay-error {
+  color: #ff9d94;
+}
+.payment-editor .payment-extra textarea {
+  width: 100%;
+  margin-top: 10px;
+}
+@media (max-width: 480px) {
+  .pay-list {
+    padding: 0 12px;
+  }
+  .pay-row {
+    gap: 10px;
+  }
+  .pay-sub-row {
+    padding-left: 0;
+  }
+  .pay-field .amount-field input {
+    width: 90px;
+  }
+}
+
+.cancel-payment-cell {
+  text-align: right;
+}
+.text-button.cancel-payment {
+  padding: 0;
+  color: var(--danger, #b42318);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.dark .text-button.cancel-payment {
+  color: #ff9d94;
+}
+
+.name-cell small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}

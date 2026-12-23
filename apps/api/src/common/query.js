@@ -17,6 +17,7 @@ class ListQuery {
   to;
   method;
   sort;
+  actions;
   sourceFile;
   billingPeriod;
   page = 1;
@@ -36,6 +37,17 @@ tslib_1.__decorate(
 tslib_1.__decorate(
   [
     (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.Matches)(/^[A-Z0-9_]+(,[A-Z0-9_]+)*$/),
+    (0, class_validator_1.MaxLength)(2000),
+    tslib_1.__metadata("design:type", String),
+  ],
+  ListQuery.prototype,
+  "actions",
+  void 0,
+);
+tslib_1.__decorate(
+  [
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
     (0, class_validator_1.MaxLength)(200),
     tslib_1.__metadata("design:type", String),
@@ -48,7 +60,7 @@ tslib_1.__decorate(
   [
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.Matches)(
-      /^(number|studentName|courseName|issuedAt|dueDate|amount|paidAmount|balance|status|createdAt|paidAt|userName|totalLessons|absences|present|monthlyPrice|suggestedAmount|period):(asc|desc)$/,
+      /^(number|studentName|courseName|issuedAt|dueDate|amount|paidAmount|balance|lastPaidAt|status|createdAt|paidAt|userName|totalLessons|absences|present|monthlyPrice|suggestedAmount|period):(asc|desc)$/,
     ),
     tslib_1.__metadata("design:type", String),
   ],

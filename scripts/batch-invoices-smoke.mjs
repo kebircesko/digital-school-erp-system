@@ -177,7 +177,7 @@ try {
   await page.getByRole("button", { name: "Kyçu në platformë" }).click();
   await page.getByRole("button", { name: "Faturat", exact: true }).click();
   await page
-    .getByRole("button", { name: "Faturat e muajit", exact: true })
+    .getByRole("button", { name: "1. Përgatit faturat", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Përgatit muajin e ardhshëm" })
@@ -239,6 +239,8 @@ try {
       .inputValue(),
     "Ana Test",
   );
+  // Forma duhet të mbetet e hapur edhe pasi të ngarkohet rreshti i faturës.
+  await invoiceForm.getByLabel("Shuma e faturës EUR").waitFor();
   assert.equal(
     requests.length,
     0,
@@ -258,7 +260,7 @@ try {
     2,
   );
   assert.equal(requests.length, 0, "Preparing does not issue invoices");
-  await page.getByLabel("Zgjidh të gjithë në këtë faqe").check();
+  await page.getByLabel("Zgjidh të gjithë (").check();
   await page.getByLabel("Zbritja për Ana Test").fill("61");
   await page
     .getByRole("button", { name: "Regjistro faturat e zgjedhura" })
@@ -317,30 +319,19 @@ try {
     await page.getByLabel("Arsyeja për Ana Test").inputValue(),
     /vendim i adminit/,
   );
-  await page.getByLabel("Detajet për Ana Test", { exact: true }).click();
   await anaRow
-    .getByRole("button", { name: "Regjistro veçmas", exact: true })
+    .getByRole("button", { name: "Regjistro faturën", exact: true })
     .click();
   const single = page.getByRole("dialog", {
-    name: "Regjistro faturën",
+    name: "Konfirmo faturat e zgjedhura",
     exact: true,
   });
-  await single.getByLabel("Shuma e faturës EUR", { exact: true }).waitFor();
-  assert.equal(
-    await single
-      .getByLabel("Shuma e faturës EUR", { exact: true })
-      .inputValue(),
-    "50.00",
-  );
-  assert.match(
-    await single
-      .getByLabel("Arsyeja e ndryshimit", { exact: true })
-      .inputValue(),
-    /vendim i adminit/,
-  );
+  await single.waitFor();
+  assert.match(await single.innerText(), /50\.00 €/);
+  assert.match(await single.innerText(), /vendim i adminit/);
   await page.keyboard.press("Escape");
   await single.waitFor({ state: "hidden" });
-  await page.getByLabel("Zgjidh të gjithë në këtë faqe").check();
+  await page.getByLabel("Zgjidh të gjithë (").check();
   await page.screenshot({
     path: "output/batch-invoices/review.png",
     fullPage: true,
@@ -399,6 +390,9 @@ try {
     fullPage: true,
   });
   await dialog.getByRole("button", { name: "Përfundo" }).click();
+  await page
+    .getByLabel("Zgjidh Ana Test", { exact: true })
+    .waitFor({ state: "detached" });
   await page.getByLabel("Zgjidh Besa Test", { exact: true }).waitFor();
   assert.equal(
     await page.getByLabel("Zgjidh Ana Test", { exact: true }).count(),

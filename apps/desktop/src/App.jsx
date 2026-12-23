@@ -7,6 +7,7 @@ import DesktopUpdates from "./components/DesktopUpdates";
 import ResourcePage from "./pages/ResourcePage";
 import InvoiceWorkspace from "./pages/InvoiceWorkspace";
 import Reports from "./pages/Reports";
+import Debts from "./pages/Debts";
 import Admin from "./pages/Admin";
 import AdminTasks from "./components/AdminTasks";
 import DataQuality from "./pages/DataQuality";
@@ -28,11 +29,13 @@ import {
   ArrowLeft,
   GraduationCap,
   CalendarClock,
-  KeyRound,
+  Settings,
   ChevronDown,
   Search,
   Menu,
 } from "lucide-react";
+import ErrorBoundary from "./components/ErrorBoundary";
+import ActionMenu from "./components/ActionMenu";
 import CommandPalette from "./components/CommandPalette";
 import Login from "./pages/Login";
 import DashboardPage from "./pages/Dashboard";
@@ -40,7 +43,7 @@ import StudentsPage from "./pages/Students";
 import Brand from "./components/Brand";
 import StudentWorkspace from "./components/StudentWorkspace";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { LayoutDashboard, Users, LogOut, Moon, Sun } from "lucide-react";
+import { LayoutDashboard, Users, LogOut } from "lucide-react";
 import { api, setToken, hasSession } from "./services/api";
 const roleLabel = {
   get ADMIN() {
@@ -53,12 +56,17 @@ const roleLabel = {
     return t("Instruktor");
   },
 };
+const SECTION_PAGES = {
+  teaching: ["courses", "groups", "enrollments", "schedule", "grades"],
+  admin: ["cash-close", "data-quality", "tasks", "users", "audit", "backups"],
+};
 const RESOURCE_PAGES = ["courses", "groups", "enrollments", "users"];
 const PAGES = {
-  dashboard: ({ user, navigate, route }) => (
+  dashboard: ({ user, navigate, route, reminders, openReview }) => (
     <DashboardPage
       user={user}
-      openStudents={() => navigate("students")}
+      invoiceReminders={reminders}
+      openReview={openReview}
       navigate={navigate}
       focusPayments={route.focusPayments}
     />
@@ -73,7 +81,18 @@ const PAGES = {
       initialCreate={route.create}
     />
   ),
-  tasks: ({ user }) => (user.role === "ADMIN" ? <AdminTasks /> : undefined),
+  tasks: ({ user }) =>
+    user.role === "ADMIN" ? (
+      <>
+        <div className="page-heading">
+          <div>
+            <h1>{t("Detyrat")}</h1>
+            <p>{t("Punët dhe rikujtimet që duhen përfunduar.")}</p>
+          </div>
+        </div>
+        <AdminTasks />
+      </>
+    ) : undefined,
   "data-quality": ({ user, navigate }) =>
     user.role !== "INSTRUCTOR" ? (
       <DataQuality navigate={navigate} />
@@ -89,10 +108,12 @@ const PAGES = {
       initialView={route.view ?? "list"}
       initialPeriod={route.period}
       initialSearch={route.search}
+      initialStatus={route.status}
     />
   ),
 };
-function renderPage({ page, route, routes, user, navigate }) {
+function renderPage(context) {
+  const { page, route, routes, user, navigate } = context;
   if (RESOURCE_PAGES.includes(page))
     return (
       <ResourcePage
@@ -104,17 +125,13 @@ function renderPage({ page, route, routes, user, navigate }) {
         initialStatus={route.status}
       />
     );
-  if (page === "debts" || page === "financial")
+  if (page === "debts")
     return (
-      <Reports
-        key={`${page}:${routes.length}`}
-        kind={page}
-        initialPreset={route.preset}
-      />
+      <Debts key={routes.length} user={user} initialStatus={route.status} />
     );
-  const element = Object.hasOwn(PAGES, page)
-    ? PAGES[page]({ page, route, routes, user, navigate })
-    : undefined;
+  if (page === "financial")
+    return <Reports key={routes.length} initialPreset={route.preset} />;
+  const element = Object.hasOwn(PAGES, page) ? PAGES[page](context) : undefined;
   return element === undefined ? <Admin key={page} kind={page} /> : element;
 }
 
@@ -125,19 +142,19 @@ export default function App() {
     [sessionAttempt, setSessionAttempt] = useState(0);
   const [account, setAccount] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => {
+  const [opened, setOpened] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem("nav-collapsed")) ?? [];
+      return JSON.parse(localStorage.getItem("nav-opened")) ?? [];
     } catch {
       return [];
     }
   });
   function toggleSection(id) {
-    setCollapsed((previous) => {
+    setOpened((previous) => {
       const next = previous.includes(id)
         ? previous.filter((value) => value !== id)
         : [...previous, id];
-      localStorage.setItem("nav-collapsed", JSON.stringify(next));
+      localStorage.setItem("nav-opened", JSON.stringify(next));
       return next;
     });
   }
@@ -149,6 +166,8 @@ export default function App() {
     ]),
     [dark, setDark] = useState(localStorage.getItem("theme") === "dark"),
     [message, setMessage] = useState(""),
+    [notice, setNotice] = useState(""),
+    [offline, setOffline] = useState(false),
     [reminders, setReminders] = useState(null),
     [paymentReminders, setPaymentReminders] = useState(null);
   useEffect(() => {
@@ -158,6 +177,17 @@ export default function App() {
       },
     ]);
   }, [user]);
+  // Kur hapet një faqe, hapet edhe menyja e saj; pastaj mund të mbyllet lirisht.
+  const currentPage = routes.at(-1).page;
+  useEffect(() => {
+    const section = Object.keys(SECTION_PAGES).find((id) =>
+      SECTION_PAGES[id].includes(currentPage),
+    );
+    if (section)
+      setOpened((previous) =>
+        previous.includes(section) ? previous : [...previous, section],
+      );
+  }, [currentPage]);
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     localStorage.setItem("theme", dark ? "dark" : "light");
@@ -170,6 +200,11 @@ export default function App() {
     };
     window.addEventListener("session-expired", expired);
     return () => window.removeEventListener("session-expired", expired);
+  }, []);
+  useEffect(() => {
+    const changed = (event) => setOffline(!event.detail);
+    window.addEventListener("api-connection", changed);
+    return () => window.removeEventListener("api-connection", changed);
   }, []);
   useEffect(() => {
     if (!hasSession()) {
@@ -236,6 +271,7 @@ export default function App() {
   }, [route]);
   function navigate(nextPage, options = {}) {
     setMenuOpen(false);
+    setNotice("");
     setRoutes((previous) => [
       ...previous,
       {
@@ -244,7 +280,12 @@ export default function App() {
       },
     ]);
   }
-  function openReview(period) {
+  function openReview() {
+    const period = reminders?.current.count
+      ? reminders.current.period
+      : reminders?.next.count
+        ? reminders.next.period
+        : undefined;
     navigate("invoices", {
       view: "review",
       period,
@@ -381,31 +422,29 @@ export default function App() {
         ]
       : []),
   ];
+  const paymentCount = paymentReminders
+    ? paymentReminders.upcoming.total + paymentReminders.overdue.total
+    : 0;
+  const alertCount = paymentCount + (reminders?.total ?? 0);
   const instructor = user.role === "INSTRUCTOR";
   const navSections = [
     {
       id: "daily",
-      label: t("Puna e përditshme"),
       ids: instructor
         ? ["dashboard", "students", "schedule", "grades"]
-        : ["dashboard", "students", "invoices"],
+        : ["dashboard", "students", "invoices", "debts", "financial"],
     },
     {
       id: "teaching",
       label: t("Mësimi"),
       ids: instructor
         ? ["courses", "groups", "enrollments"]
-        : ["courses", "groups", "enrollments", "schedule", "grades"],
-    },
-    {
-      id: "finance",
-      label: t("Financat"),
-      ids: ["debts", "financial", "cash-close", "data-quality"],
+        : SECTION_PAGES.teaching,
     },
     {
       id: "admin",
       label: t("Administrimi"),
-      ids: ["users", "audit", "backups", "tasks"],
+      ids: SECTION_PAGES.admin,
     },
   ];
   const currentSection = navSections.find((section) =>
@@ -414,7 +453,6 @@ export default function App() {
   return (
     <PdfWorkspace>
       <StudentWorkspace user={user}>
-        {user.role !== "INSTRUCTOR" && <Chatbot key={user.id} />}
         <CommandPalette
           user={user}
           navigation={navigation}
@@ -430,23 +468,23 @@ export default function App() {
                   section.ids.includes(item.id),
                 );
                 if (!items.length) return null;
-                const current = section.ids.includes(page);
-                const open = current || !collapsed.includes(section.id);
+                const open = !section.label || opened.includes(section.id);
                 return (
                   <div
                     key={section.id}
                     className={`nav-section${open ? " open" : ""}`}
                   >
-                    <button
-                      type="button"
-                      className="nav-section-title"
-                      aria-expanded={open}
-                      disabled={current}
-                      onClick={() => toggleSection(section.id)}
-                    >
-                      {section.label}
-                      <ChevronDown size={14} aria-hidden="true" />
-                    </button>
+                    {section.label && (
+                      <button
+                        type="button"
+                        className="nav-section-title"
+                        aria-expanded={open}
+                        onClick={() => toggleSection(section.id)}
+                      >
+                        {section.label}
+                        <ChevronDown size={16} aria-hidden="true" />
+                      </button>
+                    )}
                     {open &&
                       items.map((item) => (
                         <button
@@ -474,7 +512,7 @@ export default function App() {
                 aria-label={t("Llogaria ime")}
                 onClick={() => setAccount(true)}
               >
-                <KeyRound size={18} />
+                <Settings size={18} />
               </button>
               <button title={t("Çkyçu")} onClick={logout}>
                 <LogOut size={18} />
@@ -499,12 +537,27 @@ export default function App() {
               >
                 <Menu size={20} />
               </button>
-              <div>
+              {routes.length > 1 && (
+                <button
+                  type="button"
+                  className="icon-button back-button"
+                  title={t("Kthehu")}
+                  aria-label={t("Kthehu")}
+                  onClick={() => setRoutes((previous) => previous.slice(0, -1))}
+                >
+                  <ArrowLeft size={18} />
+                </button>
+              )}
+              <div className="header-title">
                 <span className="breadcrumb">
                   {t("Shkolla Digjitale")}
                   <span>/</span>
-                  {currentSection?.label}
-                  <span>/</span>
+                  {currentSection?.label && (
+                    <>
+                      {currentSection.label}
+                      <span>/</span>
+                    </>
+                  )}
                 </span>
                 <strong>
                   {navigation.find((item) => item.id === page)?.label}
@@ -523,88 +576,57 @@ export default function App() {
                   <kbd>Ctrl K</kbd>
                 </button>
                 <DesktopUpdates />
-                <LanguageSelector />
-                {user.role !== "INSTRUCTOR" &&
-                  paymentReminders &&
-                  paymentReminders.upcoming.total +
-                    paymentReminders.overdue.total >
-                    0 && (
-                    <button
-                      className="billing-alert"
-                      onClick={() => {
-                        navigate("dashboard", {
-                          focusPayments: true,
-                        });
-                      }}
-                      title={t(
-                        "{0} me afat sot ose brenda 7 ditëve, {1} me vonesë",
-                        [
-                          paymentReminders.upcoming.total,
-                          paymentReminders.overdue.total,
-                        ],
-                      )}
-                      aria-label={t(
-                        "Njoftimet e pagesave: {0} afër afatit, {1} me vonesë",
-                        [
-                          paymentReminders.upcoming.total,
-                          paymentReminders.overdue.total,
-                        ],
-                      )}
-                    >
-                      <Bell size={18} />
-                      {t("Pagesat ({0})", [
-                        paymentReminders.upcoming.total +
-                          paymentReminders.overdue.total,
-                      ])}
-                    </button>
-                  )}
-                {user.role !== "INSTRUCTOR" && reminders && (
-                  <button
+                {user.role !== "INSTRUCTOR" && <Chatbot key={user.id} />}
+                {alertCount > 0 && (
+                  <ActionMenu
                     className="billing-alert"
-                    onClick={() =>
-                      openReview(
-                        reminders.current.count
-                          ? reminders.current.period
-                          : reminders.next.period,
-                      )
+                    label={t("Njoftimet ({0})", [alertCount])}
+                    trigger={
+                      <>
+                        <Bell size={18} aria-hidden="true" />
+                        {alertCount}
+                      </>
                     }
-                    title={t("{0} këtë muaj, {1} muajin e ardhshëm", [
-                      reminders.current.count,
-                      reminders.next.count,
-                    ])}
-                  >
-                    <Bell size={18} />
-                    {reminders.total}
-                    <span className="label-text">
-                      {t(" fatura për të përgatitur")}
-                    </span>
-                  </button>
+                    items={[
+                      paymentCount > 0 && {
+                        key: "payments",
+                        label: t(
+                          "Pagesat: {0} me vonesë, {1} me afat brenda 7 ditëve",
+                          [
+                            paymentReminders.overdue.total,
+                            paymentReminders.upcoming.total,
+                          ],
+                        ),
+                        run: () =>
+                          navigate("dashboard", { focusPayments: true }),
+                      },
+                      reminders?.total > 0 && {
+                        key: "invoices",
+                        label: t(
+                          user.role === "ADMIN"
+                            ? "{0} fatura për të përgatitur"
+                            : "{0} fatura në pritje të adminit",
+                          [reminders.total],
+                        ),
+                        run: openReview,
+                      },
+                    ]}
+                  />
                 )}
-                <span className="connection">
-                  <i />
-                  {t("API qendrore")}
-                </span>
-                <button
-                  className="icon-button"
-                  aria-label={t("Ndrysho temën")}
-                  onClick={() => setDark(!dark)}
-                >
-                  {dark ? <Sun size={19} /> : <Moon size={19} />}
-                </button>
+                {offline && (
+                  <span className="connection offline" role="status">
+                    <i />
+                    {t("Pa lidhje me serverin")}
+                  </span>
+                )}
+                <QuickAccess
+                  user={user}
+                  navigate={navigate}
+                  notify={setNotice}
+                  showSearch={false}
+                />
               </div>
             </header>
-            <div className="work-shortcuts">
-              <button
-                className="secondary back-button"
-                hidden={routes.length < 2}
-                disabled={routes.length < 2}
-                onClick={() => setRoutes((previous) => previous.slice(0, -1))}
-              >
-                <ArrowLeft size={16} />
-                {t("Kthehu")}
-              </button>
-              <QuickAccess user={user} navigate={navigate} showSearch={false} />
-            </div>
             <main>
               {message && (
                 <div role="alert" className="error">
@@ -612,7 +634,23 @@ export default function App() {
                   <button onClick={() => setMessage("")}>×</button>
                 </div>
               )}
-              {renderPage({ page, route, routes, user, navigate })}
+              {notice && (
+                <div role="status" className="success">
+                  {notice}
+                  <button onClick={() => setNotice("")}>×</button>
+                </div>
+              )}
+              <ErrorBoundary key={routes.length}>
+                {renderPage({
+                  page,
+                  route,
+                  routes,
+                  user,
+                  navigate,
+                  reminders,
+                  openReview,
+                })}
+              </ErrorBoundary>
             </main>
             <footer>
               {t("Shkolla Digjitale Prizren")}{" "}
@@ -625,6 +663,8 @@ export default function App() {
             user={user}
             close={() => setAccount(false)}
             updated={setUser}
+            dark={dark}
+            setDark={setDark}
           />
         )}
       </StudentWorkspace>

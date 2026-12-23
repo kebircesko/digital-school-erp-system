@@ -1,20 +1,23 @@
 import { t } from "../services/i18n.js";
 import { useEffect, useState } from "react";
 import Finance from "./Finance";
+import Payments from "./Payments";
 import BillingReview from "./BillingReview";
 export default function InvoiceWorkspace({
   user,
   initialView = "list",
   initialPeriod,
   initialSearch,
+  initialStatus,
 }) {
   const [view, setView] = useState(initialView);
   useEffect(() => setView(initialView), [initialView, initialPeriod]);
   const tabs = [
-    ["list", t("Lista e faturave")],
-    ["review", t("Faturat e muajit")],
-    ["payments", t("Pagesat")],
+    ["review", `1. ${t("Përgatit faturat")}`],
+    ["list", `2. ${t("Faturat")}`],
+    ["payments", `3. ${t("Pagesat")}`],
   ];
+  const search = view === initialView ? initialSearch : undefined;
   return (
     <>
       <div className="workspace-tabs" aria-label={t("Faturat dhe pagesat")}>
@@ -29,16 +32,17 @@ export default function InvoiceWorkspace({
           </button>
         ))}
       </div>
-      {view === "review" ? (
+      {view === "review" && (
         <BillingReview user={user} initialPeriod={initialPeriod} />
-      ) : (
+      )}
+      {view === "list" && (
         <Finance
-          key={view}
           user={user}
-          kind={view === "payments" ? "payments" : "invoices"}
-          initialSearch={view === initialView ? initialSearch : undefined}
+          initialSearch={search}
+          initialStatus={view === initialView ? initialStatus : undefined}
         />
       )}
+      {view === "payments" && <Payments user={user} initialSearch={search} />}
     </>
   );
 }

@@ -45,11 +45,27 @@ export function paymentDeadline(invoice, day = calendarDay()) {
             : t("Mbeten {0} ditë", [days]),
   };
 }
+// Chrome/Electron nuk i ka emrat shqip të muajve, prandaj mbahen këtu.
+const monthsSq = [
+  "Janar",
+  "Shkurt",
+  "Mars",
+  "Prill",
+  "Maj",
+  "Qershor",
+  "Korrik",
+  "Gusht",
+  "Shtator",
+  "Tetor",
+  "Nëntor",
+  "Dhjetor",
+];
 export function monthLabel(period) {
-  const value = new Intl.DateTimeFormat(getLocale(), {
+  const [year, month] = period.split("-");
+  if (getLocale() === "sq-AL") return `${monthsSq[Number(month) - 1]} ${year}`;
+  return new Intl.DateTimeFormat(getLocale(), {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(period + "-01T12:00:00Z"));
-  return value.charAt(0).toLocaleUpperCase(getLocale()) + value.slice(1);
 }

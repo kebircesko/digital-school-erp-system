@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.money = money;
 exports.calendarDate = calendarDate;
 exports.today = today;
+exports.localDateTime = localDateTime;
 exports.periodDates = periodDates;
 exports.atomic = atomic;
 exports.audit = audit;
@@ -31,6 +32,19 @@ function calendarDate(value) {
   )
     throw new common_1.BadRequestException("Data është e pavlefshme.");
   return date;
+}
+// Data dhe ora e Kosovës për dokumentet: DD.MM.YYYY HH:MM.
+function localDateTime(value) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Tirane",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(value);
+  const part = (type) => parts.find((p) => p.type === type).value;
+  return `${part("day")}.${part("month")}.${part("year")} ${part("hour")}:${part("minute")}`;
 }
 function today() {
   const parts = new Intl.DateTimeFormat("en-CA", {

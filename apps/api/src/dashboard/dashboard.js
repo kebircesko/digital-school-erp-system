@@ -7,6 +7,7 @@ const common_1 = require("@nestjs/common");
 const client_1 = require("@prisma/client");
 const prisma_service_1 = require("../common/prisma.service");
 const auth_1 = require("../auth/auth");
+const { activeEnrollment } = require("../students/helpers");
 const finance_1 = require("../common/finance");
 const { paymentReminders } = require("./payment-reminders");
 let DashboardController = class DashboardController {
@@ -26,6 +27,20 @@ let DashboardController = class DashboardController {
   async get(req) {
     return this.db.$transaction(
       async (tx) => {
+        if (req.user.role === "INSTRUCTOR") {
+          const own = { instructorId: req.user.id };
+          return {
+            active: await tx.student.count({
+              where: {
+                status: "ACTIVE",
+                enrollments: { some: { ...activeEnrollment(), group: own } },
+              },
+            }),
+            groups: await tx.group.count({
+              where: { ...own, status: "ACTIVE" },
+            }),
+          };
+        }
         const total = await tx.student.count(),
           active = await tx.student.count({ where: { status: "ACTIVE" } }),
           inactive = total - active,
@@ -36,7 +51,6 @@ let DashboardController = class DashboardController {
         const courses = await tx.course.count(),
           groups = await tx.group.count();
         const basic = { total, active, inactive, recent, courses, groups };
-        if (req.user.role === "INSTRUCTOR") return basic;
         const day = (0, finance_1.today)(),
           month = day.slice(0, 7),
           year = day.slice(0, 4);

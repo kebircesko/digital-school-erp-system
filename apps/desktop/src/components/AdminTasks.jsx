@@ -6,6 +6,7 @@ import { calendarDay, date } from "../services/format";
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
 import StudentLink from "./StudentLink";
 import Lookup from "./Lookup";
+import { FilterTabs } from "./ListParts";
 import { useSchoolDay } from "./PaymentDeadline";
 
 export default function AdminTasks({ studentId, compact = false, openAll }) {
@@ -57,6 +58,95 @@ export default function AdminTasks({ studentId, compact = false, openAll }) {
   const due =
     rows?.filter((row) => !row.completedAt && row.dueDate.slice(0, 10) <= day)
       .length ?? 0;
+  // Detyra ekzistuese ndryshohet në vendin e vet në listë.
+  const editor = editing && (
+    <form
+      className="task-editor"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save(editing, Boolean(editing.completedAt));
+      }}
+    >
+      <fieldset disabled={busy} className="workflow-fields">
+        <div className="form-grid">
+          <label>
+            {t("Detyra")}
+            <input
+              autoFocus
+              required
+              maxLength={160}
+              value={editing.title}
+              onChange={(e) =>
+                setEditing({ ...editing, title: e.target.value })
+              }
+            />
+          </label>
+          <label>
+            {t("Afati")}
+            <DateInput
+              required
+              value={editing.dueDate.slice(0, 10)}
+              onChange={(e) =>
+                setEditing({ ...editing, dueDate: e.target.value })
+              }
+            />
+          </label>
+        </div>
+        {!studentId && (
+          <>
+            <label className="workflow-check">
+              <input
+                type="checkbox"
+                checked={Boolean(editing.linkStudent || editing.studentId)}
+                onChange={(e) =>
+                  setEditing({
+                    ...editing,
+                    linkStudent: e.target.checked,
+                    studentId: "",
+                  })
+                }
+              />
+              {t("Lidhe me një nxënës")}
+            </label>
+            {(editing.linkStudent || editing.studentId) && (
+              <Lookup
+                endpoint="/students"
+                label={t("Nxënësi")}
+                value={editing.studentId}
+                initialLabel={
+                  editing.student
+                    ? `${editing.student.firstName} ${editing.student.lastName}`
+                    : ""
+                }
+                onChange={(id) => setEditing({ ...editing, studentId: id })}
+              />
+            )}
+          </>
+        )}
+        <label>
+          {t("Shënime")}
+          <textarea
+            rows={2}
+            maxLength={2000}
+            value={editing.notes}
+            onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
+          />
+        </label>
+        <div className="button-row">
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setEditing(null)}
+          >
+            {t("Anulo")}
+          </button>
+          <button className="primary">
+            {busy ? t("Duke ruajtur…") : t("Ruaj detyrën")}
+          </button>
+        </div>
+      </fieldset>
+    </form>
+  );
   return (
     <section className="card admin-tasks">
       <div className="card-heading">
@@ -84,105 +174,21 @@ export default function AdminTasks({ studentId, compact = false, openAll }) {
         </button>
       </div>
       {!compact && (
-        <label>
-          {t("Statusi")}
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="open">{t("Të hapura")}</option>
-            <option value="done">{t("Të përfunduara")}</option>
-            <option value="all">{t("Të gjitha")}</option>
-          </select>
-        </label>
-      )}
-      {editing && (
-        <form
-          className="task-editor"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save(editing, Boolean(editing.completedAt));
+        <FilterTabs
+          label={t("Statusi")}
+          value={status}
+          options={[
+            ["open", t("Të hapura")],
+            ["done", t("Të përfunduara")],
+            ["all", t("Të gjitha")],
+          ]}
+          onChange={(value) => {
+            setRows(null);
+            setStatus(value);
           }}
-        >
-          <fieldset disabled={busy} className="workflow-fields">
-            <div className="form-grid">
-              <label>
-                {t("Detyra")}
-                <input
-                  autoFocus
-                  required
-                  maxLength={160}
-                  value={editing.title}
-                  onChange={(e) =>
-                    setEditing({ ...editing, title: e.target.value })
-                  }
-                />
-              </label>
-              <label>
-                {t("Afati")}
-                <DateInput
-                  required
-                  value={editing.dueDate.slice(0, 10)}
-                  onChange={(e) =>
-                    setEditing({ ...editing, dueDate: e.target.value })
-                  }
-                />
-              </label>
-            </div>
-            {!studentId && (
-              <>
-                <label className="workflow-check">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(editing.linkStudent || editing.studentId)}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        linkStudent: e.target.checked,
-                        studentId: "",
-                      })
-                    }
-                  />
-                  {t("Lidhe me një nxënës")}
-                </label>
-                {(editing.linkStudent || editing.studentId) && (
-                  <Lookup
-                    endpoint="/students"
-                    label={t("Nxënësi")}
-                    value={editing.studentId}
-                    initialLabel={
-                      editing.student
-                        ? `${editing.student.firstName} ${editing.student.lastName}`
-                        : ""
-                    }
-                    onChange={(id) => setEditing({ ...editing, studentId: id })}
-                  />
-                )}
-              </>
-            )}
-            <label>
-              {t("Shënime")}
-              <textarea
-                rows={2}
-                maxLength={2000}
-                value={editing.notes}
-                onChange={(e) =>
-                  setEditing({ ...editing, notes: e.target.value })
-                }
-              />
-            </label>
-            <div className="button-row">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setEditing(null)}
-              >
-                {t("Anulo")}
-              </button>
-              <button className="primary">
-                {busy ? t("Duke ruajtur…") : t("Ruaj detyrën")}
-              </button>
-            </div>
-          </fieldset>
-        </form>
+        />
       )}
+      {editing && !editing.id && editor}
       {error && (
         <p className="error" role="alert">
           {tm(error)}
@@ -190,46 +196,54 @@ export default function AdminTasks({ studentId, compact = false, openAll }) {
       )}
       {!rows && !error && <p role="status">{t("Duke ngarkuar…")}</p>}
       {rows?.length === 0 && (
-        <p className="empty">{t("Nuk ka detyra për këto filtra.")}</p>
+        <p className="empty">
+          {status === "open"
+            ? t("Nuk ka detyra të hapura.")
+            : t("Nuk ka detyra për këto filtra.")}
+        </p>
       )}
-      {(compact ? rows?.slice(0, 5) : rows)?.map((row) => (
-        <div className="task-row" key={row.id}>
-          <div>
-            <strong>{row.title}</strong>
-            <small
-              className={
-                !row.completedAt && row.dueDate.slice(0, 10) <= day
-                  ? "task-due"
-                  : ""
-              }
-            >
-              {date(row.dueDate)} · {row.user.name}
-            </small>
-            {row.student && (
-              <StudentLink id={row.studentId}>
-                {row.student.firstName} {row.student.lastName}
-              </StudentLink>
-            )}
-            {row.notes && <p className="task-notes">{row.notes}</p>}
+      {(compact ? rows?.slice(0, 5) : rows)?.map((row) =>
+        editing?.id === row.id ? (
+          <div key={row.id}>{editor}</div>
+        ) : (
+          <div className="task-row" key={row.id}>
+            <div>
+              <strong>{row.title}</strong>
+              <small
+                className={
+                  !row.completedAt && row.dueDate.slice(0, 10) <= day
+                    ? "task-due"
+                    : ""
+                }
+              >
+                {t("Afati: {0}", [date(row.dueDate)])} · {row.user.name}
+              </small>
+              {row.student && (
+                <StudentLink id={row.studentId}>
+                  {row.student.firstName} {row.student.lastName}
+                </StudentLink>
+              )}
+              {row.notes && <p className="task-notes">{row.notes}</p>}
+            </div>
+            <div className="button-row">
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => setEditing(row)}
+              >
+                {t("Ndrysho")}
+              </button>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => save(row, !row.completedAt)}
+              >
+                {row.completedAt ? t("Rihap detyrën") : t("Përfundo")}
+              </button>
+            </div>
           </div>
-          <div className="button-row">
-            <button
-              className="secondary"
-              disabled={busy}
-              onClick={() => setEditing(row)}
-            >
-              {t("Ndrysho")}
-            </button>
-            <button
-              className="secondary"
-              disabled={busy}
-              onClick={() => save(row, !row.completedAt)}
-            >
-              {row.completedAt ? t("Rihap detyrën") : t("Përfundo")}
-            </button>
-          </div>
-        </div>
-      ))}
+        ),
+      )}
       {compact && openAll && (
         <button className="text-button" onClick={openAll}>
           {t("Të gjitha detyrat")}

@@ -3,12 +3,14 @@ import { BellRing, Send, Settings2 } from "lucide-react";
 import { t, tm } from "../services/i18n.js";
 import { api } from "../services/api";
 import { dateTime } from "../services/format";
+import ConfirmDialog from "./ConfirmDialog";
 import { pill } from "./Pill";
 
 // Kujtesat automatike me email: statusi për financën, cilësimet për adminin.
 export default function AutoReminders({ canEdit, onSent }) {
   const [state, setState] = useState(null);
   const [form, setForm] = useState(null);
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -53,36 +55,21 @@ export default function AutoReminders({ canEdit, onSent }) {
     }
   }
   async function runNow() {
-    if (
-      !window.confirm(
-        t(
-          "Dërgo tani kujtesat që u takojnë sot? Faturat që janë kujtuar më parë nuk dërgohen sërish.",
-        ),
-      )
-    )
-      return;
-    setBusy(true);
     setError("");
     setNotice("");
-    try {
-      const result = await api("/notifications/reminders/run", {
-        method: "POST",
-        body: "{}",
-      });
-      await load();
-      setNotice(
-        t("U dërguan: {0} · Dështuan: {1} · Pa email: {2}", [
-          result.sent,
-          result.failed,
-          result.noEmail,
-        ]),
-      );
-      onSent?.();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
+    const result = await api("/notifications/reminders/run", {
+      method: "POST",
+      body: "{}",
+    });
+    await load();
+    setNotice(
+      t("U dërguan: {0} · Dështuan: {1} · Pa email: {2}", [
+        result.sent,
+        result.failed,
+        result.noEmail,
+      ]),
+    );
+    onSent?.();
   }
   const number = (key, label, min, max, hint) => (
     <label>
@@ -156,10 +143,10 @@ export default function AutoReminders({ canEdit, onSent }) {
             <button
               className="secondary"
               disabled={busy || !emailConfigured}
-              onClick={runNow}
+              onClick={() => setConfirming(true)}
             >
               <Send size={16} aria-hidden="true" />
-              {busy ? t("Duke dërguar…") : t("Dërgo tani")}
+              {t("Dërgo tani")}
             </button>
           </div>
         )}
@@ -212,6 +199,20 @@ export default function AutoReminders({ canEdit, onSent }) {
             </button>
           </div>
         </form>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title={t("Dërgo kujtesat")}
+          label={t("Dërgo tani")}
+          run={runNow}
+          close={() => setConfirming(false)}
+        >
+          <p>
+            {t(
+              "Dërgo tani kujtesat që u takojnë sot? Faturat që janë kujtuar më parë nuk dërgohen sërish.",
+            )}
+          </p>
+        </ConfirmDialog>
       )}
       {notice && (
         <p className="success" role="status">

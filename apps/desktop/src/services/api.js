@@ -78,12 +78,17 @@ export async function api(path, options = {}) {
       signal: options.signal ?? AbortSignal.timeout(15000),
     });
   } catch {
+    if (!options.signal?.aborted)
+      window.dispatchEvent(
+        new CustomEvent("api-connection", { detail: false }),
+      );
     throw new Error(
       t(
         "Nuk mund të lidhemi me serverin. Kontrolloni lidhjen dhe konfigurimin e API-së.",
       ),
     );
   }
+  window.dispatchEvent(new CustomEvent("api-connection", { detail: true }));
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 401 && token)

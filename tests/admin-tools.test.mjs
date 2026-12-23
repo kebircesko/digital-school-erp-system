@@ -10,7 +10,11 @@ import {
   whatsappPhone,
   whatsappUrl,
 } from "../apps/desktop/src/services/payment-reminder.js";
-import { moneyCents, centsMoney } from "../apps/desktop/src/services/money.mjs";
+import {
+  moneyCents,
+  centsMoney,
+  moneyInput,
+} from "../apps/desktop/src/services/money.mjs";
 import snapshot from "../apps/api/src/backups/snapshot.js";
 
 test("WhatsApp reminders normalize Kosovo and international phones and safely encode editable text", () => {
@@ -124,7 +128,67 @@ test("new-student filter uses creation time, independently of enrollment end dat
   assert.ok(recent.createdAt.lte <= new Date());
   assert.equal(recent.enrollments, undefined);
   const [ending] = await helpers.studentFilters({}, { filter: "endingSoon" });
-  assert.equal(ending.enrollments.some.status, "ACTIVE");
+  assert.ok(ending.enrollments.some.OR.length);
   assert.ok(ending.enrollments.some.endDate.gte instanceof Date);
   assert.equal(ending.createdAt, undefined);
+});
+
+test("similar names are flagged without flagging every shared surname", async () => {
+  const row = (id, firstName, lastName, birthDate, parentPhone = "") => ({
+    id,
+    firstName,
+    lastName,
+    birthDate: new Date(birthDate + "T00:00:00Z"),
+    parentPhone,
+  });
+  const rows = [
+    row("ard", "Ard", "Duraj", "2014-03-02", "044 123 456"),
+    row("era", "Era", "Duraj", "2012-01-01", "044123456"),
+    row("gezim", "Gëzim", "Çela", "2013-05-05"),
+    row("other", "Ardi", "Krasniqi", "2014-03-02"),
+  ];
+  const db = { student: { findMany: async () => rows } };
+  const find = async (firstName, lastName, birthDate, related) =>
+    (
+      await helpers.duplicates(
+        db,
+        { firstName, lastName, birthDate },
+        undefined,
+        related,
+      )
+    ).map((r) => [r.id, r.match]);
+  assert.deepEqual(await find("Ardi", "Duraj", "2014-03-02"), [
+    ["ard", "similar"],
+  ]);
+  assert.deepEqual(await find("Ardi", "Duraj", undefined, true), [
+    ["ard", "similar"],
+    ["era", "surname"],
+  ]);
+  assert.deepEqual(await find("ard", "DURAJ", "2014-03-02"), [
+    ["ard", "exact"],
+  ]);
+  assert.deepEqual(await find("Ard", "Durja", "2014-03-02"), [
+    ["ard", "similar"],
+  ]);
+  assert.deepEqual(await find("Duraj", "Ard", "2014-03-02"), [
+    ["ard", "similar"],
+  ]);
+  assert.deepEqual(await find("Gezim", "Cela", "2013-05-05"), [
+    ["gezim", "exact"],
+  ]);
+  assert.deepEqual(await find("Ana", "Duraj", "2015-01-01"), []);
+  const pairs = helpers.possibleDuplicates([
+    ...rows,
+    row("ardi", "Ardi", "Duraj", "2014-03-03", "+383 44 123 456"),
+  ]);
+  assert.deepEqual(
+    pairs.map((p) => p.id),
+    ["ard:ardi"],
+  );
+});
+
+test("money inputs accept a decimal comma", () => {
+  assert.equal(moneyInput("40,50"), "40.50");
+  assert.equal(moneyCents(moneyInput("40,50")), 4050n);
+  assert.equal(moneyInput("40.50"), "40.50");
 });

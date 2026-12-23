@@ -15,6 +15,7 @@ const client_1 = require("@prisma/client");
 const express_1 = require("express");
 const prisma_service_1 = require("../common/prisma.service");
 const finance_1 = require("../common/finance");
+const { studentNameSearch } = require("../students/helpers");
 const auth_1 = require("../auth/auth");
 const query_1 = require("../common/query");
 const documents_1 = require("../reports/documents");
@@ -137,6 +138,10 @@ const include = {
     },
   },
 };
+function monthRange(period) {
+  const { first, last } = (0, finance_1.periodDates)(period);
+  return { gte: first, lt: new Date(last.getTime() + 86400000) };
+}
 let PaymentsController = class PaymentsController {
   db;
   constructor(db) {
@@ -180,36 +185,22 @@ let PaymentsController = class PaymentsController {
             method: q.method,
           }
         : {}),
-      ...(q.search
+      ...(q.period ? { paidAt: monthRange(q.period) } : {}),
+      ...(q.search?.trim()
         ? {
             OR: [
               {
                 number: {
-                  contains: q.search,
+                  contains: q.search.trim(),
                   mode: "insensitive",
                 },
               },
-              {
-                student: {
-                  firstName: {
-                    contains: q.search,
-                    mode: "insensitive",
-                  },
-                },
-              },
-              {
-                student: {
-                  lastName: {
-                    contains: q.search,
-                    mode: "insensitive",
-                  },
-                },
-              },
+              { student: studentNameSearch(q.search) },
             ],
           }
         : {}),
     };
-    const [total, items] = await this.db.$transaction([
+    const [total, items, sums] = await this.db.$transaction([
       this.db.payment.count({
         where,
       }),
@@ -220,8 +211,27 @@ let PaymentsController = class PaymentsController {
         skip: (q.page - 1) * q.limit,
         take: q.limit,
       }),
+      this.db.payment.groupBy({
+        by: ["method"],
+        // Shumat sipas mënyrës shfaqen të dyja, edhe kur lista filtrohet.
+        where: { ...where, method: undefined, reversedAt: null },
+        _sum: { amount: true },
+      }),
     ]);
-    return (0, query_1.pagination)(total, q, items);
+    const received = (method) =>
+      new client_1.Prisma.Decimal(
+        sums.find((row) => row.method === method)?._sum.amount ?? 0,
+      );
+    const cash = received("CASH"),
+      bank = received("BANK");
+    return {
+      ...(0, query_1.pagination)(total, q, items),
+      totals: {
+        cash: cash.toFixed(2),
+        bank: bank.toFixed(2),
+        all: cash.plus(bank).toFixed(2),
+      },
+    };
   }
   async create(dto, req) {
     const amount = (0, finance_1.money)(dto.amount, true),
@@ -418,6 +428,7 @@ let PaymentsController = class PaymentsController {
     const rows = [
       [t("Nxënësi"), `${p.student.firstName} ${p.student.lastName}`],
       [t("Data"), p.paidAt.toISOString().slice(0, 10)],
+      [t("Regjistruar më"), (0, finance_1.localDateTime)(p.createdAt)],
       [t("Metoda"), p.method === "CASH" ? t("Para të gatshme") : t("Bankë")],
       [t("Regjistruar nga"), p.user.name],
       ...p.allocations.map((a) => [

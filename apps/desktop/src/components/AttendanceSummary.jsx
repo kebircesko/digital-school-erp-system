@@ -2,7 +2,7 @@ import { t, tm } from "../services/i18n.js";
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { api } from "../services/api";
-import { calendarDay } from "../services/format";
+import { calendarDay, monthLabel } from "../services/format";
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
 export default function AttendanceSummary({
   studentId,
@@ -89,7 +89,7 @@ export default function AttendanceSummary({
         <p>{t("Zgjidhni muajin që dëshironi të kontrolloni.")}</p>
       ) : !current ? (
         <p role="status">
-          {t("Duke ngarkuar vijueshmërinë për {0}…", [period])}
+          {t("Duke ngarkuar vijueshmërinë për {0}…", [monthLabel(period)])}
         </p>
       ) : current.error ? (
         <p className="error" role="alert">
@@ -99,7 +99,7 @@ export default function AttendanceSummary({
         current.data.items.map((row) => (
           <div className="attendance-course-summary" key={row.courseId}>
             <strong>
-              {row.courseName} · {period}
+              {row.courseName} · {monthLabel(period)}
             </strong>
             <dl className="attendance-status-counts">
               {[
@@ -139,18 +139,20 @@ export default function AttendanceSummary({
         <p className="attendance-no-data">
           {courseId
             ? t(
-                "Nuk ka vijueshmëri të ngarkuar për {0} për këtë kurs. Ngarkojeni te Faturat e muajit.",
-                [period],
+                "Nuk ka vijueshmëri të ngarkuar për {0} për këtë kurs. Ngarkojeni te Përgatit faturat.",
+                [monthLabel(period)],
               )
             : t(
-                "Nuk ka vijueshmëri të ngarkuar për {0} për këtë nxënës. Ngarkojeni te Faturat e muajit.",
-                [period],
+                "Nuk ka vijueshmëri të ngarkuar për {0} për këtë nxënës. Ngarkojeni te Përgatit faturat.",
+                [monthLabel(period)],
               )}
         </p>
       )}
       {initialPeriod && initialPeriod !== period && (
         <p className="attendance-source">
-          {t("Muaji i faturës për këtë pagesë: {0}.", [initialPeriod])}
+          {t("Muaji i faturës për këtë pagesë: {0}.", [
+            monthLabel(initialPeriod),
+          ])}
         </p>
       )}
     </section>

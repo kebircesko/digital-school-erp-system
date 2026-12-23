@@ -1,16 +1,29 @@
-import DateInput from "../components/DateInput";
-import { t, tm } from "../services/i18n.js";
+import { t } from "../services/i18n.js";
 import { useState, useEffect } from "react";
 import { Plus, Pencil, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "../services/api";
-import Lookup from "../components/Lookup";
+import ConfirmDialog from "../components/ConfirmDialog";
+import DiscountDialog from "../components/DiscountDialog";
+import EnrollmentAction from "../components/EnrollmentAction";
+import { Messages } from "../components/ListParts";
 import StudentLink from "../components/StudentLink";
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
-import { useDialog } from "../hooks/useDialog";
 import { getResources } from "./resources";
 import { ResourceEditor } from "../components/ResourceEditor";
 import { useShortcut } from "../hooks/useShortcut";
 
+const descriptions = {
+  courses: "Kurset, çmimet mujore dhe kohëzgjatja.",
+  groups: "Grupet, oraret, instruktorët dhe vendet e lira.",
+  enrollments: "Kush ndjek cilin kurs, nga cila datë dhe me çfarë çmimi.",
+  users:
+    "Administratori i ka të gjitha. Financat: nxënës, fatura, pagesa dhe raporte. Instruktori: vetëm grupet, nxënësit dhe notat e veta.",
+};
+const instructorDescriptions = {
+  courses: "Kurset e shkollës dhe kohëzgjatja.",
+  groups: "Grupet tuaja, orari dhe numri i nxënësve.",
+  enrollments: "Nxënësit në grupet tuaja dhe periudha e tyre.",
+};
 export default function ResourcePage({
   kind,
   user,
@@ -20,7 +33,8 @@ export default function ResourcePage({
 }) {
   const updates = useSchoolUpdates();
   const config = getResources()[kind],
-    canWrite = user.role !== "INSTRUCTOR";
+    canWrite = user.role !== "INSTRUCTOR",
+    columns = config.columns.filter((c) => canWrite || !c.office);
   const [data, setData] = useState(null),
     [page, setPage] = useState(1),
     [search, setSearch] = useState(""),
@@ -31,11 +45,7 @@ export default function ResourcePage({
     [notice, setNotice] = useState(""),
     [revision, setRevision] = useState(0),
     [editing, setEditing] = useState(null),
-    [action, setAction] = useState(null),
-    [actionDate, setActionDate] = useState(""),
-    [groupId, setGroupId] = useState(""),
-    [busy, setBusy] = useState(false);
-  useDialog(() => setAction(null), busy, Boolean(action));
+    [action, setAction] = useState(null);
   useEffect(() => {
     setPage(1);
     setSearch("");
@@ -68,7 +78,10 @@ export default function ResourcePage({
         signal: controller.signal,
       })
         .then((result) => {
-          if (!controller.signal.aborted) setData(result);
+          if (controller.signal.aborted) return;
+          // Pas fshirjes faqja e fundit mund të mos ekzistojë më.
+          if (page > result.pages) setPage(result.pages);
+          else setData(result);
         })
         .catch((e) => {
           if (!controller.signal.aborted) setError(e.message);
@@ -84,49 +97,22 @@ export default function ResourcePage({
     setAction(null);
     setNotice(t("Veprimi u krye me sukses."));
     setRevision((v) => v + 1);
-  }
-  async function perform(e) {
-    e.preventDefault();
-    if (!action) return;
-    setBusy(true);
-    setError("");
-    try {
-      if (action.kind === "delete")
-        await api(config.endpoint + "/" + action.row.id, {
-          method: "DELETE",
-        });
-      else if (action.kind === "end")
-        await api(`/enrollments/${action.row.id}/end`, {
-          method: "PATCH",
-          body: JSON.stringify({
-            endDate: actionDate,
-            version: action.row.version,
-          }),
-        });
-      else
-        await api(`/enrollments/${action.row.id}/transfer`, {
-          method: "POST",
-          body: JSON.stringify({
-            startDate: actionDate,
-            groupId,
-            version: action.row.version,
-          }),
-        });
-      saved();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
+    if (kind === "enrollments") {
+      window.dispatchEvent(new Event("student-updated"));
+      window.dispatchEvent(new Event("billing-updated"));
     }
+  }
+  async function remove() {
+    await api(config.endpoint + "/" + action.row.id, { method: "DELETE" });
+    saved();
   }
   useShortcut("n", () => setEditing("new"), canWrite && !editing);
   return (
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">{t("MENAXHIMI I SHKOLLËS")}</span>
           <h1>{config.title}</h1>
-          <p>{t("Të dhëna të lidhura me databazën qendrore.")}</p>
+          <p>{t((canWrite ? descriptions : instructorDescriptions)[kind])}</p>
         </div>
         {canWrite && (
           <button
@@ -140,17 +126,12 @@ export default function ResourcePage({
           </button>
         )}
       </div>
-      {error && (
-        <div className="error" role="alert">
-          {tm(error)}
-        </div>
-      )}
-      {notice && (
-        <div className="success" role="status">
-          {tm(notice)}
-          <button onClick={() => setNotice("")}>×</button>
-        </div>
-      )}
+      <Messages
+        error={error}
+        notice={notice}
+        clearError={() => setError("")}
+        clearNotice={() => setNotice("")}
+      />
       {context && (
         <div className="context-filter" role="status">
           {t("Regjistrimet: ")}
@@ -164,7 +145,9 @@ export default function ResourcePage({
         <div className="table-toolbar">
           <input
             aria-label={t("Kërko")}
-            placeholder={t("Kërko…")}
+            placeholder={
+              kind === "enrollments" ? t("Kërko nxënësin…") : t("Kërko…")
+            }
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -181,16 +164,19 @@ export default function ResourcePage({
               }}
             >
               <option value="">{t("Të gjitha statuset")}</option>
-              <option value="ACTIVE">{t("Aktivë")}</option>
-              <option value="INACTIVE">{t("Joaktivë")}</option>
+              {config.status.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
           )}
         </div>
-        <div className="table-scroll">
+        <div className="table-scroll stacked-table">
           <table className="resource-table">
             <thead>
               <tr>
-                {config.columns.map((c) => (
+                {columns.map((c) => (
                   <th key={c.label}>{c.label}</th>
                 ))}
                 {canWrite && <th>{t("Veprime")}</th>}
@@ -199,8 +185,8 @@ export default function ResourcePage({
             <tbody>
               {data?.items.map((row) => (
                 <tr key={row.id}>
-                  {config.columns.map((c) => (
-                    <td key={c.label}>
+                  {columns.map((c) => (
+                    <td key={c.label} data-label={c.label}>
                       {kind === "enrollments" && c.label === t("Nxënësi") ? (
                         <StudentLink id={row.studentId ?? row.student?.id}>
                           {c.render(row)}
@@ -225,6 +211,16 @@ export default function ResourcePage({
                         </button>
                       ) : (
                         c.render(row)
+                      )}
+                      {c.discount && canWrite && row.status === "ACTIVE" && (
+                        <button
+                          className="text-button discount-edit"
+                          onClick={() => setAction({ row, kind: "discount" })}
+                        >
+                          {Number(row.discount) > 0
+                            ? t("Ndrysho zbritjen")
+                            : t("Shto zbritje")}
+                        </button>
                       )}
                     </td>
                   ))}
@@ -255,25 +251,16 @@ export default function ResourcePage({
                         {kind === "enrollments" && row.status === "ACTIVE" && (
                           <>
                             <button
-                              onClick={() => {
-                                setAction({
-                                  row,
-                                  kind: "transfer",
-                                });
-                                setGroupId("");
-                                setActionDate("");
-                              }}
+                              className="secondary"
+                              onClick={() =>
+                                setAction({ row, kind: "transfer" })
+                              }
                             >
                               {t("Ndërro grupin")}
                             </button>
                             <button
-                              onClick={() => {
-                                setAction({
-                                  row,
-                                  kind: "end",
-                                });
-                                setActionDate("");
-                              }}
+                              className="secondary"
+                              onClick={() => setAction({ row, kind: "end" })}
                             >
                               {t("Përfundo")}
                             </button>
@@ -290,11 +277,29 @@ export default function ResourcePage({
         {!data ? (
           <div className="empty">{t("Duke ngarkuar…")}</div>
         ) : !data.items.length ? (
-          <div className="empty">{t("Nuk u gjetën regjistrime.")}</div>
+          <div className="empty">
+            <p>{t("Nuk u gjetën regjistrime.")}</p>
+            {(search || status) && (
+              <button
+                className="secondary"
+                onClick={() => {
+                  setSearch("");
+                  setStatus("");
+                  setPage(1);
+                }}
+              >
+                {t("Pastro kërkimin dhe filtrat")}
+              </button>
+            )}
+          </div>
         ) : null}
         <div className="pagination">
           <span>
-            {t("{0} regjistrime · Faqja {1}", [data?.total ?? 0, page])}
+            {t("{0} regjistrime · Faqja {1} / {2}", [
+              data?.total ?? 0,
+              page,
+              data?.pages ?? 1,
+            ])}
           </span>
           <div>
             <button
@@ -322,74 +327,36 @@ export default function ResourcePage({
           close={() => setEditing(null)}
           saved={saved}
         />
-      )}{" "}
-      {action && (
-        <div className="modal-backdrop">
-          <section className="modal small" role="dialog" aria-modal="true">
-            <h2>
-              {action.kind === "delete"
-                ? t("Fshi regjistrimin?")
-                : action.kind === "end"
-                  ? t("Përfundo regjistrimin")
-                  : t("Ndërro grupin")}
-            </h2>
-            <form onSubmit={perform}>
-              {action.kind === "delete" ? (
-                <p>
-                  {t(
-                    "Regjistrimi me historik nuk mund të fshihet. Çaktivizojeni për ta ruajtur historikun.",
-                  )}
-                </p>
-              ) : (
-                <>
-                  <label>
-                    {t("Data")}
-                    <DateInput
-                      required
-                      value={actionDate}
-                      onChange={(e) => setActionDate(e.target.value)}
-                    />
-                  </label>
-                  {action.kind === "transfer" && (
-                    <>
-                      <p>
-                        {t(
-                          "Ndërrimi fillon në datën 1 të muajit dhe ruan historikun.",
-                        )}
-                      </p>
-                      <Lookup
-                        endpoint={
-                          "/groups?status=ACTIVE&courseId=" +
-                          action.row.courseId
-                        }
-                        label={t("Grupi i ri")}
-                        value={groupId}
-                        onChange={setGroupId}
-                      />
-                    </>
-                  )}
-                </>
-              )}
-              {error && <div className="error">{tm(error)}</div>}
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() => setAction(null)}
-                >
-                  {t("Anulo")}
-                </button>
-                <button
-                  className={action.kind === "delete" ? "danger" : "primary"}
-                  disabled={busy}
-                >
-                  {busy ? t("Duke punuar…") : t("Konfirmo")}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
+      )}
+      {action?.kind === "delete" && (
+        <ConfirmDialog
+          title={t("Fshi {0}?", [action.row.name])}
+          label={t("Fshi")}
+          danger
+          run={remove}
+          close={() => setAction(null)}
+        >
+          <p>
+            {t(
+              "Fshihet vetëm nëse nuk është përdorur ende. Nëse ka regjistrime ose fatura, çaktivizojeni te “Ndrysho”.",
+            )}
+          </p>
+        </ConfirmDialog>
+      )}
+      {action?.kind === "discount" && (
+        <DiscountDialog
+          row={action.row}
+          name={`${action.row.student.firstName} ${action.row.student.lastName}`}
+          close={() => setAction(null)}
+          saved={saved}
+        />
+      )}
+      {["end", "transfer"].includes(action?.kind) && (
+        <EnrollmentAction
+          {...action}
+          close={() => setAction(null)}
+          saved={saved}
+        />
       )}
     </>
   );

@@ -95,11 +95,14 @@ export async function adminToolsChecks({
   };
   await request("/admin-tools/onboard", "POST", onboarding, instructor, 403);
   await request("/admin-tools/onboard", "POST", onboarding, finance, 403);
-  const [created, concurrentReplay] = await Promise.all(
+  const results = await Promise.all(
     [1, 2].map(() =>
       request("/admin-tools/onboard", "POST", onboarding, admin, 201),
     ),
   );
+  // Cilado nga dy kërkesat mund të fitojë; tjetra kthen të njëjtin rezultat.
+  results.sort((a, b) => Number(!a.enrollment) - Number(!b.enrollment));
+  const [created, concurrentReplay] = results;
   assert.equal(concurrentReplay.student.id, created.student.id);
   assert.equal(created.invoice.amount, "30.1");
   assert.equal(created.enrollment.studentId, created.student.id);
@@ -135,6 +138,44 @@ export async function adminToolsChecks({
     { endDate: end.toISOString().slice(0, 10), version: 1 },
     admin,
     200,
+  );
+  // Përfundimi në të ardhmen: nxënësi mbetet në grup deri atë ditë.
+  const draftedId = drafted.student.id;
+  const get = (path, token = admin) => request(path, "GET", undefined, token);
+  assert.ok(
+    (await get(`/grades/roster?groupId=${group.id}`)).some(
+      (s) => s.id === draftedId,
+    ),
+  );
+  const listed = (await get(`/groups?courseId=${course.id}`)).items[0];
+  assert.equal(listed._count.enrollments, 2);
+  assert.ok(
+    !(await get("/students?filter=noGroup&search=Draft")).items.some(
+      (s) => s.id === draftedId,
+    ),
+  );
+  await request(
+    "/grades",
+    "POST",
+    {
+      groupId: group.id,
+      title: "Ending student",
+      date: day,
+      maxScore: "10",
+      entries: [{ studentId: draftedId, score: "8" }],
+    },
+    admin,
+    201,
+  );
+  assert.equal(
+    (await get("/students?filter=endingSoon&search=Draft")).items.length,
+    1,
+  );
+  // Kërkimi me emër e mbiemër bashkë.
+  const byName = await get("/enrollments?search=Draft%20Workflow", finance);
+  assert.deepEqual(
+    byName.items.map((e) => e.id),
+    [drafted.enrollment.id],
   );
   const futureStart = new Date(day + "T00:00:00Z");
   futureStart.setUTCMonth(futureStart.getUTCMonth() + 2);
@@ -292,6 +333,11 @@ export async function adminToolsChecks({
     );
   }
   const cash = await pay("10.10", "CASH");
+  assert.ok(
+    (await get("/payments?search=Arta%20Workflow", finance)).items.some(
+      (p) => p.id === cash.id,
+    ),
+  );
   await pay("5.00", "BANK");
   const summary = await request(
     `/admin-tools/cash?day=${day}`,
@@ -340,6 +386,16 @@ export async function adminToolsChecks({
   );
   assert.equal(Number(closed.expectedCash), 31.1);
   assert.equal(Number(closed.difference), -1.1);
+  const tomorrow = new Date(Date.parse(day) + 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const nextDay = await get(`/admin-tools/cash?day=${tomorrow}`, finance);
+  assert.equal(
+    nextDay.previous.countedCash,
+    "30.00",
+    "The next day opens with the cash counted at the last closing",
+  );
+  assert.equal(nextDay.previous.day.slice(0, 10), day);
   await request(
     "/admin-tools/cash/close",
     "POST",
@@ -399,6 +455,94 @@ export async function adminToolsChecks({
   const snapshot = await snapshotTools.snapshot(db);
   assert.equal(snapshot.records.adminTask.length, 1);
   assert.equal(snapshot.records.cashClosure.length, 2);
+  // Anulimi e liron muajin: faturë e re me numër të ri, por vetëm një e vlefshme.
+  const month = day.slice(0, 7);
+  const pendingRow = async () =>
+    (
+      await get(
+        `/invoice-review/pending?period=${month}&studentId=${draftedId}`,
+      )
+    ).items[0];
+  const approve = async (row, status = 201) =>
+    request(
+      "/invoice-review/approve",
+      "POST",
+      {
+        period: month,
+        enrollmentId: row.enrollmentId,
+        amount: row.suggestedAmount,
+        notes: "",
+        reviewToken: row.reviewToken,
+      },
+      admin,
+      status,
+    );
+  const firstRow = await pendingRow();
+  assert.equal(firstRow.voidedInvoice, null);
+  const numbers = [];
+  for (let round = 0; round < 2; round++) {
+    const issued = await approve(await pendingRow());
+    numbers.push(issued.number);
+    assert.equal(await pendingRow(), undefined);
+    await request(
+      `/invoices/${issued.id}/void`,
+      "POST",
+      { reason: "Shuma gabim" },
+      admin,
+      201,
+    );
+    assert.deepEqual((await pendingRow()).voidedInvoice, {
+      number: issued.number,
+      reason: "Shuma gabim",
+    });
+  }
+  const again = await pendingRow();
+  await approve(firstRow, 409);
+  const raced = await Promise.all(
+    [1, 2].map(() =>
+      fetch("http://127.0.0.1:3109/api/invoice-review/approve", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${admin}`,
+        },
+        body: JSON.stringify({
+          period: month,
+          enrollmentId: again.enrollmentId,
+          amount: again.suggestedAmount,
+          notes: "",
+          reviewToken: again.reviewToken,
+        }),
+      }).then((r) => r.status),
+    ),
+  );
+  assert.deepEqual(raced.sort(), [201, 409]);
+  const all = await db.invoice.findMany({ where: { studentId: draftedId } });
+  assert.equal(all.length, 3);
+  assert.equal(new Set(all.map((i) => i.number)).size, 3);
+  const live = all.filter((i) => i.status !== "VOID");
+  assert.equal(live.length, 1);
+  const { id, number, attendanceSnapshot, ...copy } = live[0];
+  await assert.rejects(
+    db.invoice.create({ data: { ...copy, number: "TEST-SECOND" } }),
+  );
+  // Emër i ngjashëm: "Artaa" paralajmëron për "Arta Workflow".
+  const similar = { ...body, firstName: "Artaa", birthDate: "2014-03-03" };
+  const refused = await request("/students", "POST", similar, admin, 409);
+  assert.equal(refused.duplicates[0].id, created.student.id);
+  assert.equal(refused.duplicates[0].match, "similar");
+  const kept = await request(
+    "/students",
+    "POST",
+    { ...similar, allowDuplicate: true },
+    admin,
+    201,
+  );
+  assert.ok(
+    (await get("/admin-tools/data-quality")).duplicates.items.some((p) =>
+      p.students.some((s) => s.id === kept.id),
+    ),
+  );
   console.log(
     "PASS: student filters, duplicate warning, atomic onboarding and replay, invoice preparation, parent contact, task permissions/versioning, cash closing, stale summaries, reversals, corrections and backup coverage.",
   );

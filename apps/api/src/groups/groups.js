@@ -9,6 +9,7 @@ const client_1 = require("@prisma/client");
 const prisma_service_1 = require("../common/prisma.service");
 const auth_1 = require("../auth/auth");
 const finance_1 = require("../common/finance");
+const { activeEnrollment } = require("../students/helpers");
 const query_1 = require("../common/query");
 const class_transformer_1 = require("class-transformer");
 class GroupDto {
@@ -139,16 +140,7 @@ let GroupsController = class GroupsController {
         ? { name: { contains: q.search, mode: "insensitive" } }
         : {}),
     };
-    const active = {
-      status: "ACTIVE",
-      startDate: { lte: (0, finance_1.calendarDate)((0, finance_1.today)()) },
-      OR: [
-        { endDate: null },
-        {
-          endDate: { gte: (0, finance_1.calendarDate)((0, finance_1.today)()) },
-        },
-      ],
-    };
+    const active = activeEnrollment();
     const [total, items] = await this.db.$transaction([
       this.db.group.count({ where }),
       this.db.group.findMany({

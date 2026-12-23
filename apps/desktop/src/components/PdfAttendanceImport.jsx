@@ -2,6 +2,7 @@ import { t, tm } from "../services/i18n.js";
 import { useState } from "react";
 import { Upload } from "lucide-react";
 import Lookup from "./Lookup";
+import { monthLabel } from "../services/format";
 import { api } from "../services/api";
 export default function PdfAttendanceImport({ imported }) {
   const [groupId, setGroupId] = useState("");
@@ -11,7 +12,6 @@ export default function PdfAttendanceImport({ imported }) {
   const [changed, setChanged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const mapping = (values) =>
     Object.entries(values)
       .filter(([, studentId]) => studentId)
@@ -44,7 +44,6 @@ export default function PdfAttendanceImport({ imported }) {
     setPreview(null);
     setMatches({});
     setError("");
-    setNotice("");
     if (!file) return;
     if (!/\.pdf$/i.test(file.name) || file.size > 2 * 1024 * 1024) {
       setError(t("Ngarkoni raportin origjinal PDF deri në 2 MB."));
@@ -98,16 +97,14 @@ export default function PdfAttendanceImport({ imported }) {
         signal: AbortSignal.timeout(60000),
       });
       const period = preview.report.period;
-      setNotice(
-        t(
-          "{0} nxënës u ruajtën për {1}. Tani vendosni çmimet te lista më poshtë.",
-          [result.imported, period],
-        ),
+      const message = t(
+        "{0} nxënës u ruajtën për {1}. Tani vendosni çmimet te lista më poshtë.",
+        [result.imported, period],
       );
       setPreview(null);
       setUpload(null);
       setMatches({});
-      imported(period, upload.filename);
+      imported(period, upload.filename, message);
     } catch (e) {
       setError(e.message);
       setChanged(true);
@@ -138,7 +135,6 @@ export default function PdfAttendanceImport({ imported }) {
             setPreview(null);
             setMatches({});
             setError("");
-            setNotice("");
           }}
         />
         <label className="secondary upload-label">
@@ -168,16 +164,11 @@ export default function PdfAttendanceImport({ imported }) {
           {tm(error)}
         </div>
       )}
-      {notice && (
-        <div className="success" role="status">
-          {tm(notice)}
-        </div>
-      )}
       {preview && (
         <div className="import-preview">
           <h3>
             {t("Muaji: {0} · {1} nxënës · {2} orë", [
-              preview.report.period,
+              monthLabel(preview.report.period),
               preview.report.students,
               preview.report.totalLessons,
             ])}

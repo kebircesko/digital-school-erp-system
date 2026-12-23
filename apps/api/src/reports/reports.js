@@ -16,21 +16,43 @@ const finance_1 = require("../common/finance");
 const query_1 = require("../common/query");
 const invoices_1 = require("../invoices/invoices");
 const documents_1 = require("./documents");
+// Kërkimi nuk dallon ë/e dhe ç/c.
+const plain = (text) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+// "2026-12" → "12.2026", "2026-12-23" → "23.12.2026"
+const readable = (value) => value.split("-").reverse().join(".");
+const dayText = (value) => readable(value.toISOString().slice(0, 10));
+const debtMonths = (row) =>
+  [...new Set(row.invoices.map((i) => readable(i.period)))].join(", ");
 let ReportService = class ReportService {
   db;
   constructor(db) {
     this.db = db;
   }
+  // status: OVERDUE = vetëm faturat me afat të kaluar, UPCOMING = afati ende s'ka ardhur.
   async debts(q) {
-    const invoices = await this.db.invoice.findMany({
+    const day = (0, finance_1.calendarDate)((0, finance_1.today)());
+    const all = await this.db.invoice.findMany({
       where: {
         ...(0, invoices_1.invoiceWhere)({
           ...q,
+          search: undefined,
           status: undefined,
         }),
         status: {
           in: ["UNPAID", "PARTIAL"],
         },
+        ...(q.status === "OVERDUE"
+          ? { dueDate: { lt: day } }
+          : q.status === "UPCOMING"
+            ? { dueDate: { gte: day } }
+            : {}),
+      },
+      include: {
+        student: { select: { parentName: true, parentPhone: true } },
       },
       orderBy: [
         {
@@ -41,28 +63,47 @@ let ReportService = class ReportService {
         },
       ],
     });
+    const search = plain(q.search ?? "").trim();
+    const invoices = search
+      ? all.filter((i) =>
+          [i.studentName, i.number].some((text) =>
+            plain(text).includes(search),
+          ),
+        )
+      : all;
+    const zero = new client_1.Prisma.Decimal(0);
     const rows = new Map();
-    for (const i of invoices) {
+    let total = zero,
+      overdue = zero;
+    for (const { student, ...i } of invoices) {
       const row = rows.get(i.studentId) ?? {
         studentId: i.studentId,
         studentName: i.studentName,
-        amount: new client_1.Prisma.Decimal(0),
+        parentName: student?.parentName ?? "",
+        parentPhone: student?.parentPhone ?? "",
+        amount: zero,
+        overdue: zero,
+        oldestDue: i.dueDate,
         invoices: [],
       };
-      row.amount = row.amount.plus(i.amount.minus(i.paidAmount));
-      row.invoices.push(i);
+      const balance = i.amount.minus(i.paidAmount);
+      row.amount = row.amount.plus(balance);
+      total = total.plus(balance);
+      if (i.dueDate < day) {
+        row.overdue = row.overdue.plus(balance);
+        overdue = overdue.plus(balance);
+      }
+      if (i.dueDate < row.oldestDue) row.oldestDue = i.dueDate;
+      row.invoices.push({ ...i, balance: balance.toFixed(2) });
       rows.set(i.studentId, row);
     }
     return {
-      total: invoices
-        .reduce(
-          (sum, i) => sum.plus(i.amount.minus(i.paidAmount)),
-          new client_1.Prisma.Decimal(0),
-        )
-        .toFixed(2),
+      total: total.toFixed(2),
+      overdue: overdue.toFixed(2),
       items: [...rows.values()].map((r) => ({
         ...r,
         amount: r.amount.toFixed(2),
+        overdue: r.overdue.toFixed(2),
       })),
     };
   }
@@ -230,9 +271,9 @@ let ReportsController = class ReportsController {
         r.student,
         r.course,
         r.group,
-        r.date,
+        readable(r.date),
         r.method === "CASH" ? t("Para të gatshme") : t("Bankë"),
-        r.amount,
+        Number(r.amount),
         r.user,
       ]),
     );
@@ -249,11 +290,11 @@ let ReportsController = class ReportsController {
       .send(
         await (0, documents_1.pdf)(
           t("Raport financiar"),
-          `${report.from} - ${report.to}`,
+          `${readable(report.from)} - ${readable(report.to)}`,
           [
             [t("Totali i arkëtuar"), report.total + " EUR"],
             ...report.rows.map((r) => [
-              `${r.date} · ${r.payment}\n${r.student}\n${r.course} / ${r.group}`,
+              `${readable(r.date)} · ${r.payment}\n${r.student}\n${r.course} / ${r.group}`,
               r.amount + " EUR",
             ]),
           ],
@@ -268,8 +309,24 @@ let ReportsController = class ReportsController {
       .send(
         await (0, documents_1.excel)(
           t("Borxhet"),
-          [t("Nxënësi"), t("Borxhi EUR"), t("Fatura")],
-          report.items.map((r) => [r.studentName, r.amount, r.invoices.length]),
+          [
+            t("Nxënësi"),
+            t("Borxhi EUR"),
+            t("Me vonesë EUR"),
+            t("Muajt e papaguar"),
+            t("Afati më i vjetër"),
+            t("Prindi"),
+            t("Telefoni"),
+          ],
+          report.items.map((r) => [
+            r.studentName,
+            Number(r.amount),
+            Number(r.overdue),
+            debtMonths(r),
+            dayText(r.oldestDue),
+            r.parentName,
+            r.parentPhone,
+          ]),
         ),
       );
   }
@@ -281,10 +338,13 @@ let ReportsController = class ReportsController {
       .send(
         await (0, documents_1.pdf)(
           t("Detyrimet e nxënësve"),
-          q.period ?? t("Të gjitha periudhat"),
+          q.period ? readable(q.period) : t("Të gjitha periudhat"),
           [
             [t("Borxhi total"), report.total + " EUR"],
-            ...report.items.map((r) => [r.studentName, r.amount + " EUR"]),
+            ...report.items.map((r) => [
+              r.studentName,
+              `${r.amount} EUR\n${debtMonths(r)}`,
+            ]),
           ],
         ),
       );

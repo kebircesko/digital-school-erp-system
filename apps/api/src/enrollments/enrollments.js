@@ -13,7 +13,9 @@ const class_validator_1 = require("class-validator");
 const prisma_service_1 = require("../common/prisma.service");
 const auth_1 = require("../auth/auth");
 const finance_1 = require("../common/finance");
+const { studentNameSearch, activeEnrollment } = require("../students/helpers");
 const query_1 = require("../common/query");
+const { discountEnd, discountFor, nextBillable } = require("../common/billing");
 class EnrollmentDto {
   studentId;
   groupId;
@@ -21,6 +23,7 @@ class EnrollmentDto {
   endDate;
   monthlyPrice;
   discount;
+  discountMonths;
   offer;
 }
 exports.EnrollmentDto = EnrollmentDto;
@@ -75,6 +78,18 @@ tslib_1.__decorate(
 );
 tslib_1.__decorate(
   [
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(60),
+    tslib_1.__metadata("design:type", Number),
+  ],
+  EnrollmentDto.prototype,
+  "discountMonths",
+  void 0,
+);
+tslib_1.__decorate(
+  [
     (0, class_validator_1.IsString)(),
     (0, class_validator_1.MaxLength)(300),
     tslib_1.__metadata("design:type", String),
@@ -83,6 +98,42 @@ tslib_1.__decorate(
   "offer",
   void 0,
 );
+class EnrollmentDiscount {
+  discount;
+  discountMonths;
+  offer;
+  version;
+}
+exports.EnrollmentDiscount = EnrollmentDiscount;
+for (const [key, type, validators] of [
+  ["discount", String, [(0, class_validator_1.IsString)()]],
+  [
+    "discountMonths",
+    Number,
+    [
+      (0, class_validator_1.IsOptional)(),
+      (0, class_validator_1.IsInt)(),
+      (0, class_validator_1.Min)(1),
+      (0, class_validator_1.Max)(60),
+    ],
+  ],
+  [
+    "offer",
+    String,
+    [(0, class_validator_1.IsString)(), (0, class_validator_1.MaxLength)(300)],
+  ],
+  [
+    "version",
+    Number,
+    [(0, class_validator_1.IsInt)(), (0, class_validator_1.Min)(1)],
+  ],
+])
+  tslib_1.__decorate(
+    [...validators, tslib_1.__metadata("design:type", type)],
+    EnrollmentDiscount.prototype,
+    key,
+    void 0,
+  );
 class EnrollmentEnd {
   endDate;
   version;
@@ -138,7 +189,7 @@ tslib_1.__decorate(
   "version",
   void 0,
 );
-async function createEnrollment(tx, dto, previousId) {
+async function createEnrollment(tx, dto, previousId, discountUntil) {
   const startDate = (0, finance_1.calendarDate)(dto.startDate),
     endDate = dto.endDate ? (0, finance_1.calendarDate)(dto.endDate) : null;
   if (endDate && endDate < startDate)
@@ -211,6 +262,12 @@ async function createEnrollment(tx, dto, previousId) {
       endDate,
       monthlyPrice: price,
       discount,
+      // Gjatë ndërrimit të grupit afati i zbritjes vazhdon, nuk rifillon.
+      discountUntil: discount.eq(0)
+        ? null
+        : dto.discountMonths
+          ? discountEnd(dto.startDate, dto.discountMonths)
+          : (discountUntil ?? null),
       offer: dto.offer,
       previousId,
     },
@@ -224,24 +281,19 @@ let EnrollmentsController = class EnrollmentsController {
   async list(q, req) {
     const where = {
       ...(q.studentId ? { studentId: q.studentId } : {}),
-      ...(q.search
-        ? {
-            OR: [
-              {
-                student: {
-                  firstName: { contains: q.search, mode: "insensitive" },
-                },
-              },
-              {
-                student: {
-                  lastName: { contains: q.search, mode: "insensitive" },
-                },
-              },
-            ],
-          }
-        : {}),
+      ...(q.search ? { student: studentNameSearch(q.search) } : {}),
       ...(q.courseId ? { courseId: q.courseId } : {}),
       ...(q.groupId ? { groupId: q.groupId } : {}),
+      ...(q.status === "ACTIVE"
+        ? { AND: [activeEnrollment()] }
+        : q.status === "ENDED"
+          ? {
+              NOT: activeEnrollment(),
+              startDate: {
+                lte: (0, finance_1.calendarDate)((0, finance_1.today)()),
+              },
+            }
+          : {}),
       ...(req.user.role === "INSTRUCTOR"
         ? { group: { instructorId: req.user.id } }
         : {}),
@@ -257,21 +309,28 @@ let EnrollmentsController = class EnrollmentsController {
           student: { select: { firstName: true, lastName: true } },
           course: { select: { name: true } },
           group: { select: { name: true } },
+          invoices: {
+            where: { status: { not: "VOID" } },
+            select: { period: true },
+            orderBy: { period: "desc" },
+            take: 1,
+          },
         },
       }),
     ]);
     return (0, query_1.pagination)(
       total,
       q,
-      items.map((e) =>
+      items.map(({ invoices, ...e }) =>
         req.user.role === "INSTRUCTOR"
           ? {
               ...e,
               monthlyPrice: undefined,
               discount: undefined,
+              discountUntil: undefined,
               offer: undefined,
             }
-          : e,
+          : { ...e, lastInvoiced: invoices[0]?.period ?? null },
       ),
     );
   }
@@ -316,6 +375,72 @@ let EnrollmentsController = class EnrollmentsController {
       return tx.enrollment.findUnique({ where: { id } });
     });
   }
+  // Vlen për faturat që ende nuk janë lëshuar; të lëshuarat nuk preken.
+  setDiscount(id, dto, req) {
+    return (0, finance_1.atomic)(this.db, async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(612040)`;
+      const old = await tx.enrollment.findUnique({
+        where: { id },
+        include: {
+          invoices: {
+            where: { status: { not: "VOID" } },
+            select: { period: true },
+          },
+          invoicePrices: true,
+        },
+      });
+      if (!old) throw new common_1.NotFoundException("Regjistrimi nuk u gjet.");
+      const discount = (0, finance_1.money)(dto.discount);
+      if (discount.gt(old.monthlyPrice))
+        throw new common_1.BadRequestException(
+          "Zbritja nuk mund ta tejkalojë çmimin.",
+        );
+      const invoiced = old.invoices.map((row) => row.period).sort();
+      const from = nextBillable(
+        old.startDate,
+        invoiced.at(-1),
+        (0, finance_1.today)().slice(0, 7),
+      );
+      const next = {
+        discount,
+        discountUntil:
+          discount.gt(0) && dto.discountMonths
+            ? discountEnd(from, dto.discountMonths)
+            : null,
+        offer: dto.offer.trim(),
+      };
+      const result = await tx.enrollment.updateMany({
+        where: { id, version: dto.version, status: "ACTIVE" },
+        data: { ...next, version: { increment: 1 } },
+      });
+      if (!result.count)
+        throw new common_1.ConflictException(
+          "Regjistrimi u ndryshua ose është përfunduar.",
+        );
+      // Çmimi i ruajtur vetvetiu ndjek zbritjen e re; ai i vendosur nga admini mbetet.
+      const amount = (row, period) =>
+        old.monthlyPrice.minus(discountFor(row, period));
+      for (const draft of old.invoicePrices)
+        if (
+          !invoiced.includes(draft.period) &&
+          draft.amount.eq(amount(old, draft.period))
+        )
+          await tx.invoicePriceDraft.update({
+            where: { id: draft.id },
+            data: {
+              amount: amount(next, draft.period),
+              notes: next.offer,
+              version: { increment: 1 },
+            },
+          });
+      await (0, finance_1.audit)(tx, req.user.id, "ENROLLMENT_DISCOUNT", id, {
+        previousDiscount: old.discount.toFixed(2),
+        discount: discount.toFixed(2),
+        ...(next.discountUntil ? { discountUntil: next.discountUntil } : {}),
+      });
+      return tx.enrollment.findUnique({ where: { id } });
+    });
+  }
   transfer(id, dto, req) {
     return (0, finance_1.atomic)(this.db, async (tx) => {
       const old = await tx.enrollment.findUnique({ where: { id } });
@@ -355,6 +480,7 @@ let EnrollmentsController = class EnrollmentsController {
           offer: old.offer,
         },
         id,
+        old.discountUntil,
       );
       await (0, finance_1.audit)(
         tx,
@@ -433,6 +559,25 @@ tslib_1.__decorate(
   ],
   EnrollmentsController.prototype,
   "end",
+  null,
+);
+tslib_1.__decorate(
+  [
+    (0, common_1.Patch)(":id/discount"),
+    (0, auth_1.Roles)("ADMIN", "FINANCE"),
+    tslib_1.__param(0, (0, common_1.Param)("id", common_1.ParseUUIDPipe)),
+    tslib_1.__param(1, (0, common_1.Body)()),
+    tslib_1.__param(2, (0, common_1.Req)()),
+    tslib_1.__metadata("design:type", Function),
+    tslib_1.__metadata("design:paramtypes", [
+      String,
+      EnrollmentDiscount,
+      Object,
+    ]),
+    tslib_1.__metadata("design:returntype", void 0),
+  ],
+  EnrollmentsController.prototype,
+  "setDiscount",
   null,
 );
 tslib_1.__decorate(

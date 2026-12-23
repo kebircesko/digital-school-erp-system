@@ -8,22 +8,21 @@ import {
   rememberedFilters,
   useRememberFilters,
 } from "../hooks/useRememberedFilters";
-import { useDialog } from "../hooks/useDialog";
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
 import { useState, useEffect, useRef } from "react";
 import {
   Plus,
   Search,
-  Pencil,
-  Trash2,
+  SlidersHorizontal,
   Users,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  History,
 } from "lucide-react";
 import { api } from "../services/api";
-import { date } from "../services/format";
+import { date, dateTime } from "../services/format";
+import ConfirmDialog from "../components/ConfirmDialog";
+import ActionMenu from "../components/ActionMenu";
 import Badge from "../components/Badge";
 import SortableHeader from "../components/SortableHeader";
 import Lookup from "../components/Lookup";
@@ -59,9 +58,7 @@ export default function StudentsPage({
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [revision, setRevision] = useState(0),
-    [deleting, setDeleting] = useState(null),
-    [busy, setBusy] = useState(false);
-  useDialog(() => setDeleting(null), busy, Boolean(deleting));
+    [deleting, setDeleting] = useState(null);
   useRememberFilters("students", {
     search,
     status,
@@ -70,6 +67,13 @@ export default function StudentsPage({
     courseId,
     groupId,
   });
+  const advancedCount = [
+    status,
+    courseId,
+    groupId,
+    filter && !["debt", "noGroup"].includes(filter),
+  ].filter(Boolean).length;
+  const [showFilters, setShowFilters] = useState(advancedCount > 0);
   const filtered = Boolean(query || status || filter || courseId || groupId);
   function clearFilters() {
     setFilter("");
@@ -117,22 +121,10 @@ export default function StudentsPage({
     return () => controller.abort();
   }, [query, status, sort, page, revision, updates, filter, courseId, groupId]);
   async function remove() {
-    if (!deleting) return;
-    setBusy(true);
-    try {
-      await api(`/students/${deleting.id}`, {
-        method: "DELETE",
-      });
-      setDeleting(null);
-      setNotice(t("Nxënësi u fshi me sukses."));
-      setPage(1);
-      setRevision((v) => v + 1);
-    } catch (e) {
-      setError(e.message);
-      setDeleting(null);
-    } finally {
-      setBusy(false);
-    }
+    await api(`/students/${deleting.id}`, { method: "DELETE" });
+    setNotice(t("Nxënësi u fshi me sukses."));
+    setPage(1);
+    setRevision((v) => v + 1);
   }
   const canWrite = user.role !== "INSTRUCTOR";
   const columns = [
@@ -150,27 +142,34 @@ export default function StudentsPage({
     );
     setPage(1);
   }
+  const filterButtons = (options) =>
+    options.map(([value, label]) => (
+      <button
+        key={value}
+        className="secondary"
+        aria-pressed={filter === value}
+        onClick={() => {
+          setFilter(filter === value ? "" : value);
+          setPage(1);
+        }}
+      >
+        {t(label)}
+      </button>
+    ));
   useShortcut("n", () => setEditing("new"), canWrite && !editing);
   return (
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">{t("MENAXHIMI I SHKOLLËS")}</span>
           <h1>{t("Nxënësit")}</h1>
           <p>
-            {t("Të dhënat dhe kontaktet e çdo nxënësi, gjithmonë pranë jush.")}
+            {canWrite
+              ? t(
+                  "Të dhënat dhe kontaktet e çdo nxënësi, gjithmonë pranë jush.",
+                )
+              : t("Nxënësit e grupeve tuaja dhe kontakti i prindit.")}
           </p>
         </div>
-        {canWrite && (
-          <button
-            className="primary"
-            title={t("Shkurtore: N")}
-            onClick={() => setEditing("new")}
-          >
-            <Plus size={18} />
-            {t("Regjistro nxënës")}
-          </button>
-        )}
       </div>
       {error && (
         <div className="error" role="alert">
@@ -188,64 +187,6 @@ export default function StudentsPage({
         </div>
       )}
       <section className="card student-table">
-        <div className="student-filters">
-          <div className="button-row">
-            {[
-              ["", "Të gjithë"],
-              ["recent", "Nxënës të rinj (30 ditë)"],
-              ["noGroup", "Pa grup"],
-              ...(canWrite ? [["debt", "Me borxh"]] : []),
-              ["incompletePhone", "Telefon i paplotë"],
-              ["endingSoon", "Regjistrime që përfundojnë"],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                className="secondary"
-                aria-pressed={filter === value}
-                onClick={() => {
-                  setFilter(value);
-                  setPage(1);
-                }}
-              >
-                {t(label)}
-              </button>
-            ))}
-          </div>
-          {filter === "endingSoon" && (
-            <p className="muted">
-              {t(
-                "Ky filtër shfaq vetëm regjistrimet që përfundojnë brenda 30 ditëve. Nxënësit pa datë përfundimi gjenden te “Të gjithë” ose “Nxënës të rinj (30 ditë)”.",
-              )}
-            </p>
-          )}
-          <div className="form-grid">
-            <Lookup
-              endpoint="/courses"
-              label={t("Sipas kursit")}
-              value={courseId}
-              onChange={(id) => {
-                setCourseId(id);
-                setGroupId("");
-                setPage(1);
-              }}
-            />
-            <Lookup
-              key={courseId}
-              endpoint={`/groups${courseId ? `?courseId=${courseId}` : ""}`}
-              label={t("Sipas grupit")}
-              value={groupId}
-              onChange={(id) => {
-                setGroupId(id);
-                setPage(1);
-              }}
-            />
-          </div>
-          {filtered && (
-            <button className="text-button" onClick={clearFilters}>
-              {t("Pastro filtrat")}
-            </button>
-          )}
-        </div>
         <div className="table-toolbar">
           <div className="search">
             <Search size={18} />
@@ -256,36 +197,103 @@ export default function StudentsPage({
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select
-            aria-label={t("Filtro statusin")}
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">{t("Të gjithë statuset")}</option>
-            <option value="ACTIVE">{t("Aktivë")}</option>
-            <option value="INACTIVE">{t("Joaktivë")}</option>
-          </select>
-          <select
-            aria-label={t("Rendit nxënësit")}
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="newest">{t("Më të rinjtë")}</option>
-            <option value="oldest">{t("Më të vjetrit")}</option>
-            {sort.includes(":") && (
-              <option value={sort}>
-                {t(columns.find(([key]) => key === sortKey)?.[1])}{" "}
-                {sortDirection === "asc" ? "↑" : "↓"}
-              </option>
+          <div className="button-row student-quick-filters">
+            {filterButtons([
+              ...(canWrite
+                ? [
+                    ["debt", "Me borxh"],
+                    ["noGroup", "Pa grup"],
+                  ]
+                : []),
+            ])}
+            <button
+              className="secondary"
+              aria-expanded={showFilters}
+              aria-controls="student-filters"
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              <SlidersHorizontal size={15} aria-hidden="true" />
+              {t("Filtra")}
+              {advancedCount > 0 && ` (${advancedCount})`}
+            </button>
+            {filtered && (
+              <button className="text-button" onClick={clearFilters}>
+                {t("Pastro filtrat")}
+              </button>
             )}
-          </select>
+          </div>
         </div>
+        {showFilters && (
+          <div className="student-filters" id="student-filters">
+            <div className="button-row">
+              {filterButtons([
+                ["recent", "Nxënës të rinj (30 ditë)"],
+                ...(canWrite ? [["incompletePhone", "Telefon i paplotë"]] : []),
+                ["endingSoon", "Regjistrime që përfundojnë"],
+              ])}
+            </div>
+            {filter === "endingSoon" && (
+              <p className="muted">
+                {t(
+                  "Ky filtër shfaq vetëm regjistrimet që përfundojnë brenda 30 ditëve. Nxënësit pa datë përfundimi gjenden te “Të gjithë” ose “Nxënës të rinj (30 ditë)”.",
+                )}
+              </p>
+            )}
+            <div className="form-grid">
+              <Lookup
+                endpoint="/courses"
+                label={t("Sipas kursit")}
+                value={courseId}
+                onChange={(id) => {
+                  setCourseId(id);
+                  setGroupId("");
+                  setPage(1);
+                }}
+              />
+              <Lookup
+                key={courseId}
+                endpoint={`/groups${courseId ? `?courseId=${courseId}` : ""}`}
+                label={t("Sipas grupit")}
+                value={groupId}
+                onChange={(id) => {
+                  setGroupId(id);
+                  setPage(1);
+                }}
+              />
+            </div>
+            <div className="button-row">
+              <select
+                aria-label={t("Filtro statusin")}
+                value={status}
+                onChange={(e) => {
+                  setStatus(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">{t("Të gjithë statuset")}</option>
+                <option value="ACTIVE">{t("Aktivë")}</option>
+                <option value="INACTIVE">{t("Joaktivë")}</option>
+              </select>
+              <select
+                aria-label={t("Rendit nxënësit")}
+                value={sort}
+                onChange={(e) => {
+                  setSort(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="newest">{t("Më të rinjtë")}</option>
+                <option value="oldest">{t("Më të vjetrit")}</option>
+                {sort.includes(":") && (
+                  <option value={sort}>
+                    {t(columns.find(([key]) => key === sortKey)?.[1])}{" "}
+                    {sortDirection === "asc" ? "↑" : "↓"}
+                  </option>
+                )}
+              </select>
+            </div>
+          </div>
+        )}
         <div className="table-scroll">
           <table>
             <thead>
@@ -311,11 +319,18 @@ export default function StudentsPage({
                         {s.firstName[0]}
                         {s.lastName[0]}
                       </div>
-                      <StudentLink id={s.id}>
-                        <strong>
-                          {s.firstName} {s.lastName}
-                        </strong>
-                      </StudentLink>
+                      <div>
+                        <StudentLink id={s.id}>
+                          <strong>
+                            {s.firstName} {s.lastName}
+                          </strong>
+                        </StudentLink>
+                        {s.createdAt && (
+                          <small>
+                            {t("Regjistruar {0}", [dateTime(s.createdAt)])}
+                          </small>
+                        )}
+                      </div>
                     </div>
                   </td>
                   <td>{date(s.birthDate)}</td>
@@ -326,23 +341,6 @@ export default function StudentsPage({
                       s.enrollments.map((e) => (
                         <div key={e.id} title={e.group.name}>
                           {e.group.name}
-                          {canWrite && (
-                            <button
-                              className="secondary"
-                              aria-label={t("Largo {0} nga {1}", [
-                                `${s.firstName} ${s.lastName}`,
-                                e.group.name,
-                              ])}
-                              onClick={() =>
-                                setEnding({
-                                  enrollment: e,
-                                  name: `${s.firstName} ${s.lastName}`,
-                                })
-                              }
-                            >
-                              {t("Largo nga grupi")}
-                            </button>
-                          )}
                         </div>
                       ))
                     ) : (
@@ -365,32 +363,38 @@ export default function StudentsPage({
                   <td>
                     <div className="row-actions">
                       <StudentLink id={s.id}>
-                        {t("Profili / Pagesat")}
+                        {canWrite ? t("Profili / Pagesat") : t("Profili")}
                       </StudentLink>
-                      <button
-                        title={t("Historiku i nxënësit")}
-                        aria-label={t("Historiku i nxënësit")}
-                        onClick={() => setHistory(s)}
-                      >
-                        <History size={16} />
-                      </button>
-                      <button
-                        title={
-                          canWrite
-                            ? t("Ndrysho të dhënat")
-                            : t("Shiko të dhënat")
-                        }
-                        onClick={() => setEditing(s)}
-                      >
-                        <Pencil size={16} />
-                      </button>
-                      {user.role === "ADMIN" && (
-                        <button
-                          title={t("Fshi nxënësin")}
-                          onClick={() => setDeleting(s)}
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                      {canWrite && (
+                        <ActionMenu
+                          label={t("Veprime për {0}", [
+                            `${s.firstName} ${s.lastName}`,
+                          ])}
+                          items={[
+                            {
+                              label: t("Ndrysho të dhënat"),
+                              run: () => setEditing(s),
+                            },
+                            {
+                              label: t("Historiku i nxënësit"),
+                              run: () => setHistory(s),
+                            },
+                            ...(s.enrollments ?? []).map((e) => ({
+                              key: e.id,
+                              label: t("Largo nga {0}", [e.group.name]),
+                              run: () =>
+                                setEnding({
+                                  enrollment: e,
+                                  name: `${s.firstName} ${s.lastName}`,
+                                }),
+                            })),
+                            user.role === "ADMIN" && {
+                              label: t("Fshi nxënësin"),
+                              danger: true,
+                              run: () => setDeleting(s),
+                            },
+                          ]}
+                        />
                       )}
                     </div>
                   </td>
@@ -409,7 +413,9 @@ export default function StudentsPage({
             <p>
               {filtered
                 ? t("Provoni një kërkim ose filtër tjetër.")
-                : t("Regjistroni nxënësin e parë për të filluar.")}
+                : canWrite
+                  ? t("Regjistroni nxënësin e parë për të filluar.")
+                  : t("Zyra i cakton nxënësit në grupet tuaja.")}
             </p>
             {filtered ? (
               <button className="secondary" onClick={clearFilters}>
@@ -517,34 +523,20 @@ export default function StudentsPage({
         />
       )}
       {deleting && (
-        <div className="modal-backdrop">
-          <section
-            className="modal small"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-title"
-          >
-            <h2 id="delete-title">{t("Fshi nxënësin?")}</h2>
-            <p>
-              {t(
-                "Regjistrimi i {0} do të fshihet përgjithmonë. Ky veprim nuk mund të zhbëhet.",
-                [`${deleting.firstName} ${deleting.lastName}`],
-              )}
-            </p>
-            <div className="modal-actions">
-              <button
-                className="secondary"
-                disabled={busy}
-                onClick={() => setDeleting(null)}
-              >
-                {t("Anulo")}
-              </button>
-              <button className="danger" disabled={busy} onClick={remove}>
-                {busy ? t("Duke fshirë…") : t("Fshi nxënësin")}
-              </button>
-            </div>
-          </section>
-        </div>
+        <ConfirmDialog
+          title={t("Fshi nxënësin?")}
+          label={t("Fshi nxënësin")}
+          danger
+          run={remove}
+          close={() => setDeleting(null)}
+        >
+          <p>
+            {t(
+              "Regjistrimi i {0} do të fshihet përgjithmonë. Ky veprim nuk mund të zhbëhet.",
+              [`${deleting.firstName} ${deleting.lastName}`],
+            )}
+          </p>
+        </ConfirmDialog>
       )}
     </>
   );

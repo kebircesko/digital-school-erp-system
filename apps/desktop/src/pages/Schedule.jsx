@@ -40,7 +40,6 @@ export default function Schedule() {
     <section className="page schedule-page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">{t("MËSIMI")}</span>
           <h1>{t("Orari javor")}</h1>
           <p>
             {t("{0} grupe aktive · {1} orë mësimi në javë", [
@@ -92,7 +91,8 @@ export default function Schedule() {
                     </strong>
                     <span>{group.course.name}</span>
                     <small>
-                      {group.name} · {group.instructor.name}
+                      {group.name}
+                      {instructors.length > 1 && ` · ${group.instructor.name}`}
                     </small>
                     <small>
                       {group._count.enrollments}/{group.capacity} {t("nxënës")}

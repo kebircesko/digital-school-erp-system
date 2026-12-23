@@ -64,6 +64,22 @@ proceset që nisi kjo komandë. Instancat që ishin tashmë aktive nuk ndalen.
 PostgreSQL lokal i paketuar është vetëm për zhvillim; për prodhim përdorni
 server PostgreSQL të administruar.
 
+Metoda tjeter ma thjesht 22.12.2026 Herën e parë (e ke node_modules tashmë, por
+për siguri):
+
+npm ci Nëse do me importu raporte PDF të DSOS: sudo apt install poppler-utils
+
+Terminali 1: nis databazën, API-në dhe ndërfaqen:
+
+npm run dev:local Lëre këtë terminal hapur.
+
+Terminali 2: hap aplikacionin desktop (Electron):
+
+ELECTRON_DEV=1 npm run desktop Ose hape në shfletues: http://localhost:5174
+
+Login: email-i dhe fjalëkalimi janë te ADMIN_EMAIL dhe ADMIN_PASSWORD në
+apps/api/.env.
+
 ## PostgreSQL i jashtëm / Docker për zhvillim
 
 ```bash
@@ -121,11 +137,12 @@ lexohen nga `SCHOOL_*` në ambientin e API-së.
 ## Rolet dhe siguria
 
 - **Administrator:** të gjitha modulet, përdoruesit, audit log, backup dhe
-  anulimi i pagesave.
+  anulimi i faturave dhe pagesave.
 - **Financat:** nxënës, kurse, grupe, regjistrime, fatura, pagesa, borxhe dhe
   raporte; pa administrim përdoruesish/backup.
-- **Instruktor:** lexim i nxënësve/kurseve dhe grupeve/regjistrimeve të veta; pa
-  çmime, zbritje ose të dhëna financiare.
+- **Instruktor:** vetëm grupet, regjistrimet, notat dhe nxënësit e grupeve të
+  veta (me kontaktin e prindit); pa adresë, email, shënime të zyrës, çmime,
+  zbritje ose të dhëna financiare. Këto kufizime zbatohen në API.
 
 Fjalëkalimet ruhen me scrypt dhe salt të rastësishëm. Sesionet janë 8-orëshe, me
 hash të tokenit në PostgreSQL. Tokeni ruhet në memorie dhe në `sessionStorage`
@@ -159,8 +176,9 @@ dialogu i përdoruesit. Databaza nuk aksesohet nga desktop-i.
   Llogaritjet financiare nuk përdorin floating point.
 - Muajt janë kalendarikë. Te **Faturat → Faturat e muajit**, admini kontrollon
   mungesat dhe cakton shumën përfundimtare (nga zero deri te çmimi individual).
-  Shuma e propozuar është çmimi individual minus zbritja e regjistrimit;
-  ndryshimi kërkon arsye. Afati i pagesës është data 15 e muajit të faturës.
+  Shuma e propozuar është çmimi individual minus zbritja e regjistrimit (e
+  përhershme ose për aq muaj sa caktohen; pastaj vlen çmimi i plotë); ndryshimi
+  kërkon arsye. Afati i pagesës është data 15 e muajit të faturës.
 - Nuk krijohen fatura në sfond. `AUTO_INVOICES` nuk aktivizon më gjenerim
   automatik. Edhe endpoint-i i vjetër `/invoices/generate` kërkon përdorimin e
   listës për aprovim. Faturat ekzistuese ruhen.
@@ -182,8 +200,9 @@ dialogu i përdoruesit. Databaza nuk aksesohet nga desktop-i.
   fleta e parë. Faturat dhe importi aprovohen vetëm nga admini; financat shohin
   listën.
 - Ndryshimi i çmimit të kursit nuk ndryshon çmimin individual të regjistrimeve
-  ekzistuese. Për ndryshim çmimi/zbritjeje, përfundoni regjistrimin në fund të
-  muajit dhe krijoni të ri nga muaji pasues.
+  ekzistuese. Zbritja dhe muajt e saj ndryshohen te Regjistrimet ose te profili
+  (ADMIN/FINANCE) dhe vlejnë vetëm për faturat e palëshuara. Për ndryshim çmimi,
+  përfundoni regjistrimin në fund të muajit dhe krijoni të ri nga muaji pasues.
 - Ndërrimi i grupit fillon më datën 1 të një muaji pas fillimit dhe vetëm brenda
   të njëjtit kurs. Ruhet regjistrimi i vjetër dhe lidhja me të riun.
 - Pagesa ndahet saktësisht në faturat e një nxënësi. Nuk pranohen shuma
@@ -191,8 +210,8 @@ dialogu i përdoruesit. Databaza nuk aksesohet nga desktop-i.
   `idempotencyKey` parandalon regjistrimin e dyfishtë të një kërkese.
 - Anulimi i pagesës nga administratori rikthen detyrimin dhe ruan pagesën/arsyen
   në historik. Raportet paraqesin pagesat e vlefshme sipas datës së pagesës.
-  Faturat e paguara nuk anulohen pa anuluar pagesat; numri/periudha e faturës së
-  anuluar nuk ripërdoret.
+  Faturat e paguara nuk anulohen pa anuluar pagesat; numri i faturës së anuluar
+  nuk ripërdoret, por për atë muaj mund të lëshohet faturë e re.
 - Veprimet financiare përdorin transaksione Serializable me retry të
   konflikteve; databaza ka kufizime shtesë për shumat dhe statuset.
   Nxënësi/kursi/grupi me historik çaktivizohet në vend të fshirjes.
@@ -204,8 +223,8 @@ mund të printohet ose ruhet. Excel dhe backup-et ruhen përmes dialogut native.
 Në browser, dokumentet shkarkohen. PDF-të përfshijnë font Unicode të paketuar
 dhe licence të fontit; shkronjat shqipe funksionojnë edhe në Windows.
 
-Excel ruan vlerat financiare si tekst decimal të saktë, për të mos humbur
-precizionin gjatë eksportit. Filtrat e raportit zbatohen edhe në eksport.
+Excel ruan vlerat financiare si numra me dy decimale, që të mund të mblidhen.
+Filtrat e raportit zbatohen edhe në eksport.
 
 ## Backup dhe rikthimi
 

@@ -1,6 +1,7 @@
 import { t, tm } from "../services/i18n.js";
 import { useState } from "react";
 import { Download, Upload } from "lucide-react";
+import { monthLabel } from "../services/format";
 import { api, download } from "../services/api";
 
 import StudentLink from "./StudentLink";
@@ -14,13 +15,11 @@ export default function AttendanceImport({ refresh }) {
     [upload, setUpload] = useState(null),
     [preview, setPreview] = useState(null),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [notice, setNotice] = useState("");
+    [error, setError] = useState("");
   async function choose(file) {
     setUpload(null);
     setPreview(null);
     setError("");
-    setNotice("");
     if (!file) return;
     if (
       !file.name.toLowerCase().endsWith(".xlsx") ||
@@ -68,15 +67,13 @@ export default function AttendanceImport({ refresh }) {
         }),
         signal: AbortSignal.timeout(60000),
       });
-      setNotice(
-        t(
-          "{0} rreshta mungesash u ruajtën. Faturat ekzistuese ruajnë shumën dhe historikun e aprovimit.",
-          [result.imported],
-        ),
+      const message = t(
+        "{0} rreshta mungesash u ruajtën. Faturat ekzistuese ruajnë shumën dhe historikun e aprovimit.",
+        [result.imported],
       );
       setUpload(null);
       setPreview(null);
-      refresh(preview.items[0]?.period, upload.filename);
+      refresh(preview.items[0]?.period, upload.filename, message);
     } catch (e) {
       setError(e.message);
       setPreview(null);
@@ -148,11 +145,6 @@ export default function AttendanceImport({ refresh }) {
           {tm(error)}
         </div>
       )}
-      {notice && (
-        <div className="success" role="status">
-          {tm(notice)}
-        </div>
-      )}
       {preview && (
         <div className="import-preview">
           <h3>
@@ -192,7 +184,7 @@ export default function AttendanceImport({ refresh }) {
                       </StudentLink>
                       <small>{r.courseName}</small>
                     </td>
-                    <td>{r.period}</td>
+                    <td>{monthLabel(r.period)}</td>
                     <td>{r.totalLessons}</td>
                     <td>{r.absences}</td>
                     <td>{r.excusedAbsences}</td>

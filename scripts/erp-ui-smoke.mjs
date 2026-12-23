@@ -17,12 +17,12 @@ export async function erpDesktopSmoke(credentials) {
     page.on("pageerror", (e) => errors.push(e.message));
     async function openPage(name) {
       const button = page.getByRole("button", { name, exact: true });
-      if (!(await button.isVisible()))
-        await page
-          .locator(".nav-group")
-          .filter({ hasText: name })
-          .locator("summary")
-          .click();
+      if (!(await button.isVisible())) {
+        const closed = page.locator(
+          '.nav-section-title[aria-expanded="false"]',
+        );
+        while (await closed.count()) await closed.first().click();
+      }
       await button.click();
     }
 
@@ -99,9 +99,8 @@ export async function erpDesktopSmoke(credentials) {
     await modal.getByRole("button", { name: "Ruaj", exact: true }).click();
     await page.getByRole("cell", { name: "Grupi UI", exact: true }).waitFor();
     await openPage("Nxënësit");
-    await page
-      .getByRole("button", { name: "Regjistro nxënës", exact: true })
-      .click();
+    await page.getByLabel("Kërko nxënës", { exact: true }).waitFor();
+    await page.keyboard.press("n");
     modal = page.getByRole("dialog");
     await modal.getByLabel("Emri", { exact: true }).fill("Nxënës ERP");
     await modal.getByLabel("Mbiemri", { exact: true }).fill("UI");
@@ -110,6 +109,7 @@ export async function erpDesktopSmoke(credentials) {
       .getByLabel("Emri i prindit / kujdestarit")
       .fill("Prind Sintetik");
     await modal.getByLabel("Telefoni i prindit").fill("+383 44000000");
+    await modal.getByLabel("Vazhdo me grupin dhe faturën e parë").uncheck();
     await modal.getByRole("button", { name: "Ruaj nxënësin" }).click();
     await page.getByText("Nxënës ERP UI", { exact: true }).waitFor();
     await openPage("Regjistrimet");
@@ -131,7 +131,12 @@ export async function erpDesktopSmoke(credentials) {
     await modal
       .getByLabel("Data e fillimit")
       .fill(new Date().toISOString().slice(0, 7) + "-01");
-    await modal.getByLabel("Çmimi individual mujor EUR").fill("85.50");
+    assert.equal(
+      await modal.getByLabel("Çmimi individual mujor EUR").inputValue(),
+      "85.50",
+      "Choosing the group fills the course price",
+    );
+    await modal.getByLabel("Çmimi individual mujor EUR").fill("85,50");
     await modal.getByLabel("Zbritja mujore EUR").fill("5.50");
     await modal.getByRole("button", { name: "Ruaj", exact: true }).click();
     await page
@@ -139,12 +144,14 @@ export async function erpDesktopSmoke(credentials) {
       .waitFor();
     await openPage("Faturat");
     await page
-      .getByRole("button", { name: "Faturat e muajit", exact: true })
+      .getByRole("button", { name: "1. Përgatit faturat", exact: true })
       .click();
     await page
-      .getByRole("heading", { name: "Faturat e muajit", exact: true })
+      .getByRole("heading", { name: "Përgatit faturat", exact: true })
       .waitFor();
-    await page.getByText("Importo mungesat nga Excel", { exact: true }).click();
+    await page
+      .getByText("Ngarko vijueshmërinë nga PDF ose Excel", { exact: true })
+      .click();
     await mkdir("tests/artifacts", { recursive: true });
     const attendancePath =
       process.cwd() + `/tests/artifacts/ui-attendance-${Date.now()}.xlsx`;
@@ -176,33 +183,61 @@ export async function erpDesktopSmoke(credentials) {
       .getByRole("button", { name: "Konfirmo importin", exact: true })
       .click();
     await page.getByText(/1 rreshta mungesash u ruajtën/).waitFor();
-    await page
-      .locator(".monthly-invoices")
-      .getByRole("button", { name: "Regjistro faturën", exact: true })
-      .click();
-    modal = page.getByRole("dialog", {
-      name: "Regjistro faturën",
-      exact: true,
-    });
-    await modal.getByLabel("Shuma e faturës EUR").waitFor();
-    assert.equal(
-      await modal.getByLabel("Shuma e faturës EUR").inputValue(),
-      "80.00",
-    );
-    await modal.getByText("Mungesat për kontroll", { exact: true }).click();
-    await modal.getByText(/2 mungesa nga 8 orë/).waitFor();
-    await page.screenshot({
-      path: "tests/artifacts/invoice-create.png",
-      fullPage: true,
-    });
-    await modal
-      .getByRole("button", { name: "Ruaj faturën", exact: true })
-      .click();
-    modal = page.getByRole("dialog", { name: "Fatura", exact: true });
+    await page.getByText(/2 mungesa \(A\)/).waitFor();
+    const registerInvoice = async (total) => {
+      await page
+        .locator(".monthly-invoices")
+        .getByRole("button", { name: "Regjistro faturën", exact: true })
+        .click();
+      const confirm = page.getByRole("dialog", {
+        name: "Konfirmo faturat e zgjedhura",
+      });
+      await confirm.locator("p strong").getByText(total).waitFor();
+      await page.screenshot({
+        path: "tests/artifacts/invoice-create.png",
+        fullPage: true,
+      });
+      await confirm
+        .getByRole("button", { name: "Konfirmo regjistrimin" })
+        .click();
+      await confirm.getByText("U regjistruan 1 nga 1 fatura.").waitFor();
+      await confirm.getByRole("button", { name: "Përfundo" }).click();
+      await page
+        .getByRole("button", { name: "2. Faturat", exact: true })
+        .click();
+      await page.getByRole("button", { name: "Paguaj", exact: true }).click();
+      return page.getByRole("dialog", { name: "Fatura", exact: true });
+    };
+    modal = await registerInvoice("80.00 €");
     await modal.getByLabel("Shuma e pagesës EUR").waitFor();
+    // Pagesë e gabuar: anulohet brenda faturës dhe borxhi kthehet.
+    await modal.getByLabel("Shuma e pagesës EUR").fill("10.00");
+    await modal
+      .getByRole("button", { name: "Konfirmo pagesën", exact: true })
+      .click();
+    await modal
+      .getByRole("button", { name: "Anulo pagesën", exact: true })
+      .click();
+    const cancel = page.getByRole("dialog");
+    await cancel.getByLabel("Arsyeja", { exact: true }).fill("Gabim");
+    await page.screenshot({ path: "tests/artifacts/payment-cancel.png" });
+    await cancel
+      .getByRole("button", { name: "Konfirmo anulimin", exact: true })
+      .click();
+    await modal
+      .getByText("Pagesa u anulua. Borxhi u kthye te faturat.")
+      .waitFor();
+    await modal.getByText("Papaguar", { exact: true }).first().waitFor();
+    await modal
+      .locator(".invoice-balance")
+      .getByText("0.00 €", { exact: true })
+      .waitFor();
+    await modal
+      .getByRole("button", { name: "Regjistro pagesën", exact: true })
+      .click();
     await modal.getByLabel("Shuma e pagesës EUR").fill("30.00");
     await modal
-      .getByRole("button", { name: "Ruaj pagesën", exact: true })
+      .getByRole("button", { name: "Konfirmo pagesën", exact: true })
       .click();
     await modal
       .getByText("Pagesa u ruajt. Fatura për printim përmban edhe pagesën.")
@@ -231,20 +266,25 @@ export async function erpDesktopSmoke(credentials) {
     await modal
       .getByRole("button", { name: "Mbyll faturën", exact: true })
       .click();
-    await page
-      .getByRole("button", { name: "Lista e faturave", exact: true })
-      .click();
-    await page
-      .getByRole("cell", { name: "Nxënës ERP UI", exact: true })
-      .waitFor();
+    await page.getByRole("button", { name: "2. Faturat", exact: true }).click();
+    await page.getByRole("cell", { name: /Nxënës ERP UI/ }).waitFor();
     await page.screenshot({
       path: "tests/artifacts/invoices-simple.png",
       fullPage: true,
     });
-    await page.getByRole("button", { name: "Pagesat", exact: true }).click();
-    await page.getByRole("cell", { name: "30 €", exact: true }).waitFor();
+    await page.getByRole("button", { name: "3. Pagesat", exact: true }).click();
+    await page.getByRole("cell", { name: /^30([.]00)? €$/ }).waitFor();
+    // Data shihet bashkë me orën e regjistrimit.
+    await page
+      .getByRole("cell", { name: /\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/ })
+      .first()
+      .waitFor();
+    await page.screenshot({
+      path: "tests/artifacts/payments-time.png",
+      fullPage: true,
+    });
     await openPage("Borxhet");
-    await page.getByRole("cell", { name: "50.00 €", exact: true }).waitFor();
+    await page.getByRole("cell", { name: /^50([.]00)? €$/ }).waitFor();
     await mkdir("tests/screenshots", { recursive: true });
     await page.screenshot({ path: "tests/screenshots/erp-debts.png" });
     await openPage("Raportet");
@@ -282,7 +322,7 @@ export async function erpDesktopSmoke(credentials) {
       .getByRole("cell", { name: "Krijim kopjeje rezervë", exact: true })
       .waitFor();
     await openPage("Përmbledhja");
-    await page.getByText("50.00 €", { exact: true }).waitFor();
+    await page.getByText(/Borxhi total: 50\.00 €/).waitFor();
     await page.screenshot({
       path: "tests/screenshots/erp-dashboard.png",
       fullPage: true,
@@ -297,7 +337,7 @@ export async function erpDesktopSmoke(credentials) {
       "50.00",
     );
     await modal
-      .getByRole("button", { name: "Ruaj pagesën", exact: true })
+      .getByRole("button", { name: "Konfirmo pagesën", exact: true })
       .click();
     await modal
       .getByText("Pagesa u ruajt. Fatura për printim përmban edhe pagesën.")
@@ -310,28 +350,16 @@ export async function erpDesktopSmoke(credentials) {
       .getByRole("button", { name: "Mbyll faturën", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "Faturat e muajit", exact: true })
+      .getByRole("button", { name: "1. Përgatit faturat", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "Muaji i ardhshëm", exact: true })
+      .getByRole("button", { name: "Përgatit muajin e ardhshëm", exact: true })
       .click();
+    await page.getByLabel("Çmimi për Nxënës ERP UI").fill("75.00");
     await page
-      .locator(".monthly-invoices")
-      .getByRole("button", { name: "Regjistro faturën", exact: true })
-      .click();
-    modal = page.getByRole("dialog", {
-      name: "Regjistro faturën",
-      exact: true,
-    });
-    await modal.getByLabel("Shuma e faturës EUR").waitFor();
-    await modal.getByLabel("Shuma e faturës EUR").fill("75.00");
-    await modal
-      .getByLabel("Arsyeja e ndryshimit")
+      .getByLabel("Arsyeja për Nxënës ERP UI")
       .fill("Zbritje sipas mungesave, vendim i adminit");
-    await modal
-      .getByRole("button", { name: "Ruaj faturën", exact: true })
-      .click();
-    modal = page.getByRole("dialog", { name: "Fatura", exact: true });
+    modal = await registerInvoice("75.00 €");
     await modal.getByLabel("Shuma e pagesës EUR").waitFor();
     assert.equal(
       await modal.getByLabel("Shuma e pagesës EUR").inputValue(),

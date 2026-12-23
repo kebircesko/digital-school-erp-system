@@ -302,6 +302,60 @@ export async function billingChecks({
       ).length === 5,
     "Five three-month and five five-month debts are complete",
   );
+  const debtList = (query = "") =>
+    request(`/reports/debts${query}`, "GET", undefined, admin);
+  const [allDebts, late, soon] = await Promise.all([
+    debtList(),
+    debtList("?status=OVERDUE"),
+    debtList("?status=UPCOMING"),
+  ]);
+  const euros = (value) => Math.round(Number(value) * 100);
+  check(
+    euros(allDebts.total) === euros(late.total) + euros(soon.total) &&
+      allDebts.overdue === late.total &&
+      soon.overdue === "0.00" &&
+      late.items.length > 0,
+    "Overdue and not-yet-due debts add up to the total debt",
+  );
+  check(
+    allDebts.items.every(
+      (row) =>
+        euros(row.amount) ===
+          row.invoices.reduce((sum, item) => sum + euros(item.balance), 0) &&
+        row.oldestDue === row.invoices.map((item) => item.dueDate).sort()[0] &&
+        typeof row.parentPhone === "string",
+    ),
+    "Each debt row matches its invoices, oldest deadline and parent contact",
+  );
+  const debtor = allDebts.items[0];
+  const found = await debtList(
+    `?search=${encodeURIComponent(
+      debtor.studentName
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase(),
+    )}`,
+  );
+  check(
+    found.items.some((row) => row.studentId === debtor.studentId),
+    "Debt search ignores case and ë/ç",
+  );
+  const enrollmentTotals = await Promise.all(
+    ["", "?status=ACTIVE", "?status=ENDED"].map((query) =>
+      request(`/enrollments${query}`, "GET", undefined, admin),
+    ),
+  );
+  check(
+    enrollmentTotals[1].total > 0 &&
+      enrollmentTotals[1].total + enrollmentTotals[2].total <=
+        enrollmentTotals[0].total &&
+      enrollmentTotals[2].items.every(
+        (row) =>
+          row.endDate &&
+          row.endDate.slice(0, 10) <= new Date().toISOString().slice(0, 10),
+      ),
+    "Enrollments can be filtered by active and ended",
+  );
   const demoInvoice = await db.invoice.findFirst({
     where: { studentId: demoPlan.students[0].id },
     orderBy: { period: "asc" },
@@ -330,6 +384,202 @@ export async function billingChecks({
       await db.invoice.findUnique({ where: { id: demoInvoice.id } })
     ).paidAmount.toFixed(2) === "10.00",
     "Re-running demo fixture preserves test payments",
+  );
+  const listOf = (path) => request(path, "GET", undefined, finance);
+  const received = await db.payment.findMany({
+    where: {
+      reversedAt: null,
+      paidAt: { gte: new Date(`${period}-01T00:00:00Z`) },
+    },
+  });
+  const sumOf = (rows) =>
+    rows.reduce((sum, row) => sum + Number(row.amount), 0).toFixed(2);
+  const bankList = await listOf(`/payments?period=${period}&method=BANK`);
+  check(
+    bankList.items.every((row) => row.method === "BANK") &&
+      bankList.totals.all === sumOf(received) &&
+      bankList.totals.cash ===
+        sumOf(received.filter((row) => row.method === "CASH")),
+    "Payment totals cover the month and exclude cancelled payments",
+  );
+  check(
+    (await listOf("/payments?period=2001-01")).total === 0,
+    "Payment list filters by payment month",
+  );
+  const unpaidList = await listOf(
+    "/invoices?status=UNPAID&sort=period:asc&limit=200",
+  );
+  check(
+    unpaidList.statusCounts.PARTIAL ===
+      (await db.invoice.count({ where: { status: "PARTIAL" } })) &&
+      unpaidList.items.every(
+        (row, i, rows) => !i || rows[i - 1].period <= row.period,
+      ),
+    "Status counts ignore the selected status and invoices sort by month",
+  );
+  const paidList = await listOf(
+    "/invoices?status=PAID&sort=lastPaidAt:desc&limit=200",
+  );
+  const newestPayment = await db.payment.findFirst({
+    where: {
+      reversedAt: null,
+      allocations: { some: { invoice: { status: "PAID" } } },
+    },
+    orderBy: { createdAt: "desc" },
+    include: { allocations: true },
+  });
+  check(
+    newestPayment.allocations.some(
+      (row) => row.invoiceId === paidList.items[0].id,
+    ),
+    "The most recently paid invoice comes first",
+  );
+  // Zbritja për 1 muaj: muaji i parë me zbritje, i dyti me çmim të plotë.
+  const offerGroup = await db.group.findFirstOrThrow({
+    where: {
+      status: "ACTIVE",
+      course: { status: "ACTIVE" },
+      capacity: { gt: 10 },
+    },
+  });
+  const nextGroup = await db.group.create({
+    data: {
+      name: "Zbritja B",
+      courseId: offerGroup.courseId,
+      instructorId: offerGroup.instructorId,
+      days: [1],
+      startTime: "10:00",
+      durationMinutes: 60,
+      capacity: 5,
+    },
+  });
+  const winner = await db.student.create({
+    data: {
+      firstName: "Zbritje",
+      lastName: "Fituese",
+      birthDate: new Date("2012-01-01"),
+      parentName: "Prind",
+      parentPhone: "044777666",
+    },
+  });
+  const offerBody = {
+    studentId: winner.id,
+    groupId: offerGroup.id,
+    startDate: `${oldPeriod}-01`,
+    monthlyPrice: "40.00",
+    discount: "15.00",
+    offer: "Fitues",
+  };
+  for (const discountMonths of [0, 61, 1.5])
+    await request(
+      "/enrollments",
+      "POST",
+      { ...offerBody, discountMonths },
+      admin,
+      400,
+    );
+  const offered = await request(
+    "/enrollments",
+    "POST",
+    { ...offerBody, discountMonths: 1 },
+    admin,
+    201,
+  );
+  const amountFor = async (month) =>
+    (
+      await listOf(`/invoice-review/pending?period=${month}&search=Fituese`)
+    ).items.map((row) => row.suggestedAmount);
+  check(
+    offered.discountUntil === oldPeriod &&
+      (await amountFor(oldPeriod))[0] === "25.00" &&
+      (await amountFor(period))[0] === "40.00",
+    "A one-month discount ends and the next invoice uses the full price",
+  );
+  const moved = await request(
+    `/enrollments/${offered.id}/transfer`,
+    "POST",
+    {
+      groupId: nextGroup.id,
+      startDate: `${period}-01`,
+      version: offered.version,
+    },
+    admin,
+    201,
+  );
+  check(
+    moved.discountUntil === oldPeriod &&
+      (await amountFor(period))[0] === "40.00",
+    "Changing group does not restart the discount",
+  );
+  await db.enrollment.delete({ where: { id: moved.id } });
+  await db.enrollment.delete({ where: { id: offered.id } });
+  const forever = await request("/enrollments", "POST", offerBody, admin, 201);
+  check(
+    forever.discountUntil === null && (await amountFor(period))[0] === "25.00",
+    "Without a duration the discount applies every month",
+  );
+  const discountBody = {
+    discount: "10.00",
+    discountMonths: 2,
+    offer: "Vendim i ri",
+    version: forever.version,
+  };
+  const path = `/enrollments/${forever.id}/discount`;
+  await request(path, "PATCH", discountBody, instructor, 403);
+  await request(
+    path,
+    "PATCH",
+    { ...discountBody, discount: "41.00" },
+    admin,
+    400,
+  );
+  const draftOf = (month, amount) =>
+    db.invoicePriceDraft.create({
+      data: {
+        enrollmentId: forever.id,
+        period: month,
+        amount,
+        notes: "",
+        updatedById: teacher.id,
+      },
+    });
+  await draftOf(oldPeriod, "33.00");
+  await draftOf(period, "25.00");
+  const edited = await request(path, "PATCH", discountBody, finance);
+  const lastMonth = new Date(`${period}-01T00:00:00Z`);
+  lastMonth.setUTCMonth(lastMonth.getUTCMonth() + 1);
+  check(
+    edited.discountUntil === lastMonth.toISOString().slice(0, 7) &&
+      (await amountFor(period))[0] === "30.00" &&
+      (await amountFor(oldPeriod))[0] === "33.00",
+    "An existing student's discount changes; a price set by the admin stays",
+  );
+  await request(path, "PATCH", discountBody, admin, 409);
+  check(
+    (await listOf("/enrollments?search=Fituese")).items[0].lastInvoiced ===
+      null &&
+      !(
+        "discountUntil" in
+        ((await request("/enrollments", "GET", undefined, instructor))
+          .items[0] ?? {})
+      ),
+    "Enrollment list tells the last invoiced month and hides discounts from instructors",
+  );
+  await db.invoicePriceDraft.deleteMany({
+    where: { enrollmentId: forever.id },
+  });
+  await db.enrollment.delete({ where: { id: forever.id } });
+  await db.student.delete({ where: { id: winner.id } });
+  await db.group.delete({ where: { id: nextGroup.id } });
+  const following = new Date(`${period}-01T00:00:00Z`);
+  following.setUTCMonth(following.getUTCMonth() + 1);
+  const upcoming = await listOf(
+    `/invoice-review/pending?period=${following.toISOString().slice(0, 7)}&search=${encodeURIComponent("  AFÁTI ")}`,
+  );
+  check(
+    upcoming.waiting.unpaid > 0 &&
+      upcoming.items.every((row) => row.studentName === "Afati Prova"),
+    "Next month reports students waiting for the previous month",
   );
 
   const port = "5189",
@@ -516,12 +766,12 @@ export async function billingChecks({
         (req) => req.url().endsWith("/api/payments") && req.method() === "POST",
       );
       await invoice
-        .getByRole("button", { name: "Ruaj pagesën", exact: true })
+        .getByRole("button", { name: "Konfirmo pagesën", exact: true })
         .click();
       await savingRequest;
       await page.waitForFunction(
         () =>
-          document.querySelector(".invoice-payment-form button.primary")
+          document.querySelector(".invoice-dialog-actions button.primary")
             ?.disabled,
       );
       await page.keyboard.press("Escape");
@@ -631,6 +881,9 @@ export async function billingChecks({
       .locator("tbody tr")
       .filter({ hasText: "Afati Prova" });
     await studentRow
+      .getByRole("button", { name: "Veprime për Afati Prova" })
+      .click();
+    await studentRow
       .getByRole("button", { name: "Fshi nxënësin", exact: true })
       .click();
     await page
@@ -646,12 +899,12 @@ export async function billingChecks({
       const button = page
         .locator("nav")
         .getByRole("button", { name, exact: true });
-      if (!(await button.isVisible()))
-        await page
-          .locator(".nav-group")
-          .filter({ hasText: name })
-          .locator("summary")
-          .click();
+      if (!(await button.isVisible())) {
+        const closed = page.locator(
+          '.nav-section-title[aria-expanded="false"]',
+        );
+        while (await closed.count()) await closed.first().click();
+      }
       await button.click();
     }
     await openPage("Regjistrimet");
@@ -659,6 +912,8 @@ export async function billingChecks({
     const enrollmentRow = page
       .locator("tbody tr")
       .filter({ hasText: "Afati Prova" });
+    const openMenu = (row) =>
+      row.getByRole("button", { name: /^Veprime për/ }).click();
     await enrollmentRow
       .getByRole("button", { name: "Përfundo", exact: true })
       .click();
@@ -690,10 +945,13 @@ export async function billingChecks({
       .fill("DEMO-FAT");
     const cancellation = page
       .locator("tbody tr")
-      .filter({ has: page.getByRole("button", { name: "Anulo", exact: true }) })
+      .filter({ has: page.locator(".action-menu .menu-danger") })
       .first();
     await cancellation.waitFor();
-    const number = await cancellation.locator(".invoice-number").innerText();
+    const number = (await cancellation.locator("td small").first().innerText())
+      .split(" · ")[0]
+      .trim();
+    await openMenu(cancellation);
     await cancellation
       .getByRole("button", { name: "Anulo", exact: true })
       .click();

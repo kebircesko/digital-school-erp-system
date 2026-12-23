@@ -112,7 +112,12 @@ async function excel(title, headers, rows) {
       ySplit: 1,
     },
   ];
-  for (const row of rows) sheet.addRow(row);
+  for (const row of rows) {
+    // Shumat janë numra, që Excel-i t'i mbledhë.
+    sheet.addRow(row).eachCell((cell) => {
+      if (typeof cell.value === "number") cell.numFmt = "#,##0.00";
+    });
+  }
   sheet.columns = headers.map((_, i) => ({
     width: i === 0 ? 28 : 22,
   }));

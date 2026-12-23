@@ -119,6 +119,12 @@ exports.InvoiceService = InvoiceService = tslib_1.__decorate(
   ],
   InvoiceService,
 );
+// Pagesa e fundit e vlefshme: sipas datës, pastaj sipas orës së regjistrimit.
+const lastPayment = (invoice) =>
+  invoice.allocations
+    .map((a) => a.payment)
+    .filter((payment) => !payment.reversedAt)
+    .sort((a, b) => b.paidAt - a.paidAt || b.createdAt - a.createdAt)[0];
 let InvoicesController = class InvoicesController {
   db;
   service;
@@ -132,21 +138,24 @@ let InvoicesController = class InvoicesController {
     const [key, direction] = (q.sort ?? "").split(":");
     if (
       q.sort &&
-      !/^(number|studentName|courseName|issuedAt|dueDate|amount|paidAmount|balance|status|createdAt):(asc|desc)$/.test(
+      !/^(number|studentName|courseName|period|issuedAt|dueDate|amount|paidAmount|balance|lastPaidAt|status|createdAt):(asc|desc)$/.test(
         q.sort,
       )
     )
       throw new common_1.BadRequestException("Renditja është e pavlefshme.");
-    const balanceSort = key === "balance";
+    // Mbetja dhe pagesa e fundit llogariten, prandaj renditen këtu e jo në databazë.
+    const balanceSort = key === "balance",
+      paidSort = key === "lastPaidAt",
+      computedSort = balanceSort || paidSort;
     const [total, items, sums, statuses] = await this.db.$transaction([
       this.db.invoice.count({ where }),
       this.db.invoice.findMany({
         where,
-        ...(!balanceSort
+        ...(!computedSort
           ? { skip: (q.page - 1) * q.limit, take: q.limit }
           : {}),
         orderBy:
-          key && !balanceSort
+          key && !computedSort
             ? [
                 { [key]: direction },
                 ...(key === "courseName" ? [{ period: direction }] : []),
@@ -155,7 +164,11 @@ let InvoicesController = class InvoicesController {
             : [{ period: "desc" }, { number: "desc" }],
         include: {
           allocations: {
-            select: { payment: { select: { paidAt: true, reversedAt: true } } },
+            select: {
+              payment: {
+                select: { paidAt: true, createdAt: true, reversedAt: true },
+              },
+            },
           },
         },
       }),
@@ -165,7 +178,8 @@ let InvoicesController = class InvoicesController {
       }),
       this.db.invoice.groupBy({
         by: ["status"],
-        where,
+        // Numrat te butonat e statusit nuk varen nga statusi i zgjedhur.
+        where: invoiceWhere({ ...q, status: undefined }),
         _count: { _all: true },
       }),
     ]);
@@ -178,7 +192,27 @@ let InvoicesController = class InvoicesController {
           (direction === "asc" ? 1 : -1),
       );
     }
-    const pageItems = balanceSort
+    if (paidSort) {
+      // Sipas kohës së regjistrimit: kush pagoi tani del i pari. Pa pagesë: në fund.
+      const paid = new Map(
+        items.map((i) => [
+          i.id,
+          Math.max(
+            0,
+            ...i.allocations
+              .filter((a) => !a.payment.reversedAt)
+              .map((a) => a.payment.createdAt.getTime()),
+          ),
+        ]),
+      );
+      items.sort((a, b) => {
+        const x = paid.get(a.id),
+          y = paid.get(b.id);
+        if (!x || !y) return y - x;
+        return (x - y) * (direction === "asc" ? 1 : -1);
+      });
+    }
+    const pageItems = computedSort
       ? items.slice((q.page - 1) * q.limit, q.page * q.limit)
       : items;
     return {
@@ -187,11 +221,8 @@ let InvoicesController = class InvoicesController {
         q,
         pageItems.map((i) => ({
           ...i,
-          lastPaidAt:
-            i.allocations
-              .filter((a) => !a.payment.reversedAt)
-              .map((a) => a.payment.paidAt)
-              .sort((a, b) => b - a)[0] ?? null,
+          lastPaidAt: lastPayment(i)?.paidAt ?? null,
+          lastPaidRegisteredAt: lastPayment(i)?.createdAt ?? null,
           allocations: undefined,
           balance: i.amount.minus(i.paidAmount).toFixed(2),
         })),
@@ -348,6 +379,7 @@ tslib_1.__decorate(
 tslib_1.__decorate(
   [
     (0, common_1.Post)(":id/void"),
+    (0, auth_1.Roles)("ADMIN"),
     tslib_1.__param(0, (0, common_1.Param)("id", common_1.ParseUUIDPipe)),
     tslib_1.__param(1, (0, common_1.Body)()),
     tslib_1.__param(2, (0, common_1.Req)()),

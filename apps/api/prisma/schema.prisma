@@ -164,6 +164,7 @@ model Enrollment {
   endDate       DateTime?           @db.Date
   monthlyPrice  Decimal             @db.Decimal(12, 2)
   discount      Decimal             @default(0) @db.Decimal(12, 2)
+  discountUntil String?
   offer         String              @default("")
   status        EnrollmentStatus    @default(ACTIVE)
   previousId    String?             @unique @db.Uuid
@@ -209,7 +210,8 @@ model Invoice {
   overdueReminders   Int                 @default(0)
   lastReminderAt     DateTime?
 
-  @@unique([studentId, courseId, period])
+  // Unik vetëm për faturat jo të anuluara: indeksi "Invoice_active_month_key" në migrim.
+  @@index([studentId, courseId, period])
   @@index([period, status])
 }
 

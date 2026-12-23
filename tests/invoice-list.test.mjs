@@ -22,7 +22,7 @@ test("invoice totals retain filters, exclude voids and cover every page with exa
       groupBy: (args) => {
         assert.deepEqual(args, {
           by: ["status"],
-          where,
+          where: invoices.invoiceWhere({ ...query, status: undefined }),
           _count: { _all: true },
         });
         return [{ status: "PARTIAL", _count: { _all: 3 } }];

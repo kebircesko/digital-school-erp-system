@@ -2,10 +2,12 @@ import { FormInput } from "./DateInput";
 import { t, tm } from "../services/i18n.js";
 import { useState, useEffect } from "react";
 import Lookup from "./Lookup";
-import { calendarDay, date } from "../services/format";
+import { calendarDay, date, euro, monthLabel } from "../services/format";
+import { moneyInput } from "../services/money.mjs";
 import { X } from "lucide-react";
 import { api } from "../services/api";
 import { useDialog } from "../hooks/useDialog";
+import DiscountDuration, { discountEnd } from "./DiscountDuration";
 import { InvoiceDialog } from "./InvoiceDialog";
 const empty = {
   firstName: "",
@@ -47,6 +49,7 @@ export default function StudentModal({
     endDate: "",
     monthlyPrice: "0.00",
     discount: "0.00",
+    discountMonths: "",
     offer: "",
     issueInvoice: false,
   });
@@ -72,6 +75,30 @@ export default function StudentModal({
     setMatches([]);
     setAllowDuplicate(false);
   }, [form.firstName, form.lastName, form.birthDate]);
+  // Paralajmëron gjatë shkrimit, para se të plotësohet forma.
+  useEffect(() => {
+    const firstName = form.firstName.trim(),
+      lastName = form.lastName.trim();
+    if (student !== "new" || firstName.length < 2 || lastName.length < 2)
+      return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      api(
+        `/admin-tools/duplicates?${new URLSearchParams({ firstName, lastName, related: "true", requestId, ...(form.birthDate ? { birthDate: form.birthDate } : {}) })}`,
+        { signal: controller.signal },
+      )
+        .then((rows) => {
+          if (!controller.signal.aborted) setMatches(rows);
+        })
+        .catch(() => {});
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [form.firstName, form.lastName, form.birthDate, student, requestId]);
+  const strong = matches.filter((row) => row.match !== "surname");
+  const relatives = matches.filter((row) => row.match === "surname");
   useDialog(close, busy, !registration);
   useEffect(() => {
     if (student !== "new") return;
@@ -92,7 +119,7 @@ export default function StudentModal({
       const duplicateRows = await api(
         `/admin-tools/duplicates?${new URLSearchParams({ firstName: form.firstName.trim(), lastName: form.lastName.trim(), birthDate: form.birthDate, ...(student === "new" && withGroup ? { requestId } : {}), ...(student === "new" ? {} : { excludeId: student.id }) })}`,
       );
-      setMatches(duplicateRows);
+      if (duplicateRows.length) setMatches(duplicateRows);
       if (duplicateRows.length && !allowDuplicate) return;
       if (student === "new" && withGroup && step !== "review") {
         if (
@@ -104,7 +131,7 @@ export default function StudentModal({
         return;
       }
       const onboard = student === "new" && withGroup;
-      const { groupName, ...enrollmentData } = enrollment;
+      const { groupName, discountMonths, ...enrollmentData } = enrollment;
       const result = await api(
         onboard
           ? "/admin-tools/onboard"
@@ -118,8 +145,12 @@ export default function StudentModal({
             allowDuplicate,
             ...(onboard
               ? {
+                  status: "ACTIVE",
                   ...enrollmentData,
                   requestId,
+                  ...(discountMonths && Number(enrollment.discount) > 0
+                    ? { discountMonths: Number(discountMonths) }
+                    : {}),
                   ...(enrollmentData.endDate ? {} : { endDate: undefined }),
                 }
               : {}),
@@ -157,9 +188,7 @@ export default function StudentModal({
           required={required}
           maxLength={maxLength}
           value={form[key] ?? ""}
-          max={
-            type === "date" ? new Date().toISOString().slice(0, 10) : undefined
-          }
+          max={type === "date" ? calendarDay() : undefined}
           onChange={(e) =>
             setForm({
               ...form,
@@ -256,22 +285,25 @@ export default function StudentModal({
                 {field("firstName", t("Emri"), "text", true, 80)}
                 {field("lastName", t("Mbiemri"), "text", true, 80)}
                 {field("birthDate", t("Data e lindjes"), "date")}
-                <label>
-                  {t("Statusi")}
-                  <select
-                    disabled={readOnly || busy}
-                    value={form.status}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        status: e.target.value,
-                      })
-                    }
-                  >
-                    <option value="ACTIVE">{t("Aktiv")}</option>
-                    <option value="INACTIVE">{t("Joaktiv")}</option>
-                  </select>
-                </label>
+                {/* Nxënësi i ri që futet në grup duhet të jetë aktiv. */}
+                {!(student === "new" && withGroup) && (
+                  <label>
+                    {t("Statusi")}
+                    <select
+                      disabled={readOnly || busy}
+                      value={form.status}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          status: e.target.value,
+                        })
+                      }
+                    >
+                      <option value="ACTIVE">{t("Aktiv")}</option>
+                      <option value="INACTIVE">{t("Joaktiv")}</option>
+                    </select>
+                  </label>
+                )}
                 {field("parentName", t("Emri i prindit / kujdestarit"))}
                 {field("parentPhone", t("Telefoni i prindit"), "tel", true, 30)}
                 {field(
@@ -352,12 +384,22 @@ export default function StudentModal({
                         onChange={(e) =>
                           setEnrollment({
                             ...enrollment,
-                            [key]: e.target.value,
+                            [key]:
+                              type === "text"
+                                ? moneyInput(e.target.value)
+                                : e.target.value,
                           })
                         }
                       />
                     </label>
                   ))}
+                  <DiscountDuration
+                    {...enrollment}
+                    value={enrollment.discountMonths}
+                    onChange={(discountMonths) =>
+                      setEnrollment({ ...enrollment, discountMonths })
+                    }
+                  />
                 </div>
                 <label>
                   {t("Oferta / Shënime")}
@@ -391,24 +433,63 @@ export default function StudentModal({
                 <h3>
                   {form.firstName} {form.lastName}
                 </h3>
-                <p>{enrollment.groupName}</p>
-                <p>
-                  {date(enrollment.startDate)} →{" "}
-                  {enrollment.endDate ? date(enrollment.endDate) : t("Pa afat")}
-                </p>
-                <p>
-                  {t("Muaji")}: {enrollment.startDate.slice(0, 7)}
-                </p>
-                <p>
-                  {t("Shuma")}:{" "}
-                  <strong>
-                    {(
-                      Number(enrollment.monthlyPrice) -
-                      Number(enrollment.discount)
-                    ).toFixed(2)}{" "}
-                    €
-                  </strong>
-                </p>
+                <dl>
+                  {[
+                    [t("Grupi"), enrollment.groupName],
+                    [
+                      t("Periudha"),
+                      `${date(enrollment.startDate)} – ${enrollment.endDate ? date(enrollment.endDate) : t("Pa afat")}`,
+                    ],
+                    [
+                      t("Çmimi në muaj"),
+                      euro(
+                        Number(enrollment.monthlyPrice) -
+                          Number(enrollment.discount),
+                      ),
+                    ],
+                    ...(Number(enrollment.discount) > 0
+                      ? [
+                          [
+                            t("Zbritja"),
+                            enrollment.discountMonths
+                              ? t(
+                                  "{0} deri në fund të {1}, pastaj {2} në muaj.",
+                                  [
+                                    euro(enrollment.discount),
+                                    monthLabel(
+                                      discountEnd(
+                                        enrollment.startDate,
+                                        enrollment.discountMonths,
+                                      ),
+                                    ),
+                                    euro(enrollment.monthlyPrice),
+                                  ],
+                                )
+                              : t("{0} çdo muaj, pa afat.", [
+                                  euro(enrollment.discount),
+                                ]),
+                          ],
+                        ]
+                      : []),
+                    [
+                      t("Fatura e parë"),
+                      monthLabel(enrollment.startDate.slice(0, 7)),
+                    ],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {Number(enrollment.monthlyPrice) ===
+                  Number(enrollment.discount) && (
+                  <p className="duplicate-warning" role="alert">
+                    {t(
+                      "Çmimi është 0.00 €: ky nxënës nuk do të ketë çka të paguajë. Kthehuni nëse është gabim.",
+                    )}
+                  </p>
+                )}
                 <p>
                   {enrollment.issueInvoice
                     ? t("Fatura do të lëshohet dhe do të hapet pagesa.")
@@ -416,15 +497,37 @@ export default function StudentModal({
                 </p>
               </div>
             )}
-            {matches.length > 0 && (
+            {error && (
+              <div className="error" role="alert">
+                {tm(error)}
+              </div>
+            )}
+          </div>
+          <div className="duplicate-panel">
+            {relatives.length > 0 && step === "details" && (
+              <p className="muted" role="status">
+                {t("Nxënës të tjerë me mbiemrin {0}: {1}", [
+                  form.lastName.trim(),
+                  relatives
+                    .map((row) => `${row.firstName} (${date(row.birthDate)})`)
+                    .join(", "),
+                ])}
+              </p>
+            )}
+            {strong.length > 0 && (
               <div className="duplicate-warning" role="alert">
                 <strong>
-                  {t("Ekziston nxënës me të njëjtin emër dhe datëlindje.")}
+                  {strong[0].match === "similar"
+                    ? t(
+                        "Ekziston nxënës me emër të ngjashëm. Kontrolloni para se ta ruani.",
+                      )
+                    : t("Ekziston nxënës me të njëjtin emër dhe datëlindje.")}
                 </strong>
-                {matches.map((row) => (
+                {strong.map((row) => (
                   <p key={row.id}>
                     {row.firstName} {row.lastName} · {date(row.birthDate)} ·{" "}
                     {row.parentName} · {row.parentPhone}
+                    {row.status === "INACTIVE" && ` · ${t("Joaktiv")}`}
                   </p>
                 ))}
                 <label className="workflow-check">
@@ -436,11 +539,6 @@ export default function StudentModal({
                   />
                   {t("E kontrollova; ky është nxënës tjetër.")}
                 </label>
-              </div>
-            )}
-            {error && (
-              <div className="error" role="alert">
-                {tm(error)}
               </div>
             )}
           </div>

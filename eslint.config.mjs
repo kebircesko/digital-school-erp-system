@@ -43,6 +43,7 @@ export default [
     settings: { react: { version: "detect" } },
     rules: {
       "react/jsx-uses-vars": "error",
+      "react/jsx-no-undef": "error",
       "react/jsx-uses-react": "error",
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "warn",

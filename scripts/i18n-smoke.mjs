@@ -87,7 +87,7 @@ try {
       locale: "en-US",
     });
   }
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(6000);
   const errors = [],
     requests = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -240,23 +240,53 @@ try {
   await page.getByLabel("Password", { exact: true }).fill("fixture-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByRole("heading", { name: /Welcome,/ }).waitFor();
-  await page.getByText("All registered students", { exact: true }).waitFor();
+  await page.getByText("What needs attention today.").waitFor();
+  // Gjuha ndërrohet te Llogaria; me formular të hapur, si nga një dritare tjetër.
+  const switchLanguage = (value) =>
+    page.evaluate((newValue) => {
+      localStorage.setItem("erp-language", newValue);
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: "erp-language", newValue }),
+      );
+    }, value);
+  const openSections = async () => {
+    {
+      const closed = page.locator('.nav-section-title[aria-expanded="false"]');
+      while (await closed.count()) await closed.first().click();
+    }
+  };
+  const accountLanguage = async (account, label, close, next) => {
+    await page.getByRole("button", { name: account, exact: true }).click();
+    const select = page.getByRole("dialog").getByLabel(label, { exact: true });
+    const current = await select.inputValue();
+    if (next) await select.selectOption(next);
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: close, exact: true })
+      .click();
+    return current;
+  };
   assert.equal(requests.find((r) => r.path === "/auth/login").lang, "en");
   const sidebar = page.locator(".sidebar");
   await sidebar.getByRole("button", { name: "Students", exact: true }).click();
   await page.getByRole("heading", { name: "Students", exact: true }).waitFor();
+  await page.getByRole("button", { name: "New action", exact: true }).click();
   await page
+    .locator("#quick-create-actions")
     .getByRole("button", { name: "Register student", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("First name", { exact: true }).fill("Test Name");
-  await page.getByLabel("Language", { exact: true }).selectOption("sq");
+  await switchLanguage("sq");
   assert.equal(
     await dialog.getByLabel("Emri", { exact: true }).inputValue(),
     "Test Name",
     "Language switch preserves open forms",
   );
-  await page.getByLabel("Gjuha", { exact: true }).selectOption("en");
+  await switchLanguage("en");
+  await dialog
+    .getByLabel("Continue with a group and the first invoice")
+    .uncheck();
   await dialog.getByLabel("Last name", { exact: true }).fill("Test Surname");
   await dialog.getByLabel("Date of birth", { exact: true }).fill("2010-05-05");
   await dialog
@@ -269,27 +299,23 @@ try {
   await dialog
     .getByText("The date of birth is invalid.", { exact: true })
     .waitFor();
-  await page.getByLabel("Language", { exact: true }).selectOption("sq");
+  await switchLanguage("sq");
   await dialog
     .getByText("Data e lindjes është e pavlefshme.", { exact: true })
     .waitFor();
   await page.keyboard.press("Escape");
-  await page.getByLabel("Gjuha", { exact: true }).selectOption("en");
+  await switchLanguage("en");
   // Search controls and dynamic status labels translate without changing student data.
   await page.getByPlaceholder("Search name, parent or phone…").waitFor();
   await page.getByText("Arbër Gashi", { exact: true }).waitFor();
   await page.getByRole("table").getByText("Active", { exact: true }).waitFor();
-  await page
-    .locator(".sidebar .nav-group")
-    .evaluateAll((ds) => ds.forEach((d) => (d.open = true)));
+  await openSections();
   for (const [nav, heading, add, field] of [
     ["Courses", "Courses", "Add course", "Course name"],
     ["Groups", "Groups", "Add group", "Group name"],
     ["Users", "Users", "Add user", "First name"],
   ]) {
-    await page
-      .locator(".sidebar .nav-group")
-      .evaluateAll((ds) => ds.forEach((d) => (d.open = true)));
+    await openSections();
     await sidebar.getByRole("button", { name: nav, exact: true }).click();
     await page.getByRole("heading", { name: heading, exact: true }).waitFor();
     await page.getByRole("button", { name: add, exact: true }).click();
@@ -299,7 +325,7 @@ try {
   await sidebar.getByRole("button", { name: "Invoices", exact: true }).click();
   await page.getByRole("table").getByText("Unpaid", { exact: true }).waitFor();
   await page
-    .getByRole("button", { name: "Monthly invoices", exact: true })
+    .getByRole("button", { name: "1. Prepare invoices", exact: true })
     .click();
   await page.getByLabel("Select Arbër Gashi", { exact: true }).waitFor();
   await page
@@ -310,7 +336,7 @@ try {
     .getByLabel("Reason for Arbër Gashi", { exact: true })
     .fill("Test discount");
   await page.getByLabel("Select Arbër Gashi", { exact: true }).check();
-  await page.getByLabel("Language", { exact: true }).selectOption("sq");
+  await switchLanguage("sq");
   assert.equal(
     await page
       .getByLabel("Zbritja për Arbër Gashi", { exact: true })
@@ -321,7 +347,7 @@ try {
     await page.getByLabel("Zgjidh Arbër Gashi", { exact: true }).isChecked(),
     true,
   );
-  await page.getByLabel("Gjuha", { exact: true }).selectOption("en");
+  await switchLanguage("en");
   await page
     .getByRole("button", { name: "Record selected invoices", exact: true })
     .click();
@@ -357,7 +383,7 @@ try {
     requests.filter((r) => r.path.endsWith(".pdf")).at(-1).lang,
     "en",
   );
-  await page.getByLabel("Language", { exact: true }).selectOption("sq");
+  await switchLanguage("sq");
   await page
     .locator(".pdf-canvas-pages canvas[aria-label='Faqja 1 e PDF-së']")
     .waitFor();
@@ -367,17 +393,15 @@ try {
     "Changing language refreshes the open PDF",
   );
   await page.keyboard.press("Escape");
-  await page.getByLabel("Gjuha", { exact: true }).selectOption("en");
-  await page
-    .locator(".sidebar .nav-group")
-    .evaluateAll((ds) => ds.forEach((d) => (d.open = true)));
+  await switchLanguage("en");
+  await openSections();
   await sidebar.getByRole("button", { name: "History", exact: true }).click();
   await page.getByText("Student registration", { exact: true }).waitFor();
   await page.reload();
   await page.getByRole("heading", { name: /Welcome,/ }).waitFor();
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
   assert.equal(
-    await page.getByLabel("Language", { exact: true }).inputValue(),
+    await accountLanguage("My account", "Language", "Close"),
     "en",
     "Choice persists after reload",
   );
@@ -386,7 +410,7 @@ try {
     fullPage: true,
     animations: "disabled",
   });
-  await page.getByLabel("Language", { exact: true }).selectOption("sq");
+  await accountLanguage("My account", "Language", "Mbyll", "sq");
   await page.getByRole("heading", { name: /Mirë se erdhe,/ }).waitFor();
   await page.screenshot({
     path: `${outputDir}/dashboard-sq.png`,

@@ -64,13 +64,6 @@
   margin-bottom: 0;
 }
 
-.chatbot-launcher {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 20;
-  box-shadow: 0 6px 24px #15155430;
-}
 .desktop-update-button.update-ready {
   border-color: var(--navy);
   color: var(--navy);
@@ -208,10 +201,6 @@
   flex-shrink: 0;
 }
 @media (max-width: 600px) {
-  .chatbot-launcher {
-    right: 16px;
-    bottom: 16px;
-  }
   .modal.chatbot {
     --modal-padding: 16px;
     gap: 10px;

@@ -32,6 +32,7 @@ const { __decorate, __metadata, __param } = require("tslib");
 const { PrismaService } = require("../common/prisma.service");
 const { Roles } = require("../auth/auth");
 const { audit, calendarDate } = require("../common/finance");
+const { activeEnrollment } = require("../students/helpers");
 
 const SCORE = /^\d{1,3}(\.\d{1,2})?$/;
 
@@ -153,7 +154,7 @@ class GradesController {
   async roster(q, req) {
     await this.group(q.groupId, req.user);
     const enrollments = await this.db.enrollment.findMany({
-      where: { groupId: q.groupId, status: "ACTIVE" },
+      where: { groupId: q.groupId, ...activeEnrollment() },
       select: {
         student: { select: { id: true, firstName: true, lastName: true } },
       },
@@ -172,14 +173,24 @@ class GradesController {
     const studentIds = dto.entries.map((entry) => entry.studentId);
     if (new Set(studentIds).size !== studentIds.length)
       throw new BadRequestException("Një nxënës është shënuar dy herë.");
-    const active = await this.db.enrollment.count({
+    // Lejohet kush është në grup sot ose ishte në ditën e notës.
+    const day = calendarDate(dto.date);
+    const active = await this.db.enrollment.findMany({
       where: {
         groupId: group.id,
-        status: "ACTIVE",
         studentId: { in: studentIds },
+        OR: [
+          activeEnrollment(),
+          {
+            startDate: { lte: day },
+            OR: [{ endDate: null }, { endDate: { gte: day } }],
+          },
+        ],
       },
+      distinct: ["studentId"],
+      select: { studentId: true },
     });
-    if (active !== studentIds.length)
+    if (active.length !== studentIds.length)
       throw new BadRequestException(
         "Disa nxënës nuk janë të regjistruar në këtë grup.",
       );
@@ -248,7 +259,7 @@ class GradesController {
         course: { select: { id: true, name: true } },
         instructor: { select: { id: true, name: true } },
         _count: {
-          select: { enrollments: { where: { status: "ACTIVE" } } },
+          select: { enrollments: { where: activeEnrollment() } },
         },
       },
     });

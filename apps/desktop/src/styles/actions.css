@@ -1,10 +1,4 @@
 /* Everyday actions stay within reach across the workspace. */
-.work-shortcuts {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 38px 0;
-}
 .quick-access {
   display: flex;
   align-items: center;
@@ -111,23 +105,11 @@
   text-align: left;
 }
 @media (max-width: 1000px) {
-  .work-shortcuts {
-    padding-left: 24px;
-    padding-right: 24px;
-  }
   .quick-search kbd {
     display: none;
   }
 }
 @media (max-width: 650px) {
-  .work-shortcuts {
-    padding: 12px 16px 0;
-    gap: 8px;
-    align-items: flex-start;
-  }
-  .back-button {
-    padding: 10px;
-  }
   .quick-access {
     flex-wrap: wrap;
     gap: 8px;
@@ -181,37 +163,6 @@
 .pdf-print-pages {
   display: none;
 }
-.outstanding-months {
-  margin: 20px 0;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--soft);
-}
-.outstanding-months h3 {
-  margin: 0 0 8px;
-}
-.outstanding-months > p,
-.payment-order-note {
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--muted);
-}
-.outstanding-month {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 0;
-  border-top: 1px solid var(--border);
-}
-.outstanding-month > div {
-  flex: 1;
-}
-.outstanding-month small {
-  display: block;
-  color: var(--muted);
-  margin-top: 5px;
-}
 .deadline-correction {
   display: block;
   text-align: left;
@@ -219,9 +170,6 @@
   font-size: 11px;
 }
 @media (max-width: 650px) {
-  .outstanding-month {
-    flex-wrap: wrap;
-  }
   .pdf-preview {
     padding: 12px;
   }

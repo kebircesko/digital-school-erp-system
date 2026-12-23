@@ -5,7 +5,9 @@ const { BadRequestException } = require("@nestjs/common");
 function invoiceGaps(enrollments, invoices, day = today()) {
   const current = day.slice(0, 7);
   const registered = new Set(
-    invoices.map((row) => `${row.courseId}:${row.period}`),
+    invoices
+      .filter((row) => row.status !== "VOID")
+      .map((row) => `${row.courseId}:${row.period}`),
   );
   const courses = new Map();
   for (const enrollment of enrollments) {
@@ -108,7 +110,13 @@ async function missingInvoiceList(db, query) {
         orderBy: [{ startDate: "asc" }, { id: "asc" }],
       },
       invoices: {
-        select: { id: true, courseId: true, period: true, createdAt: true },
+        select: {
+          id: true,
+          courseId: true,
+          period: true,
+          status: true,
+          createdAt: true,
+        },
       },
       payments: { select: { id: true, createdAt: true, reversedAt: true } },
       attendance: { select: { id: true, updatedAt: true } },

@@ -105,7 +105,7 @@ test("import billing statuses match next-month eligibility instead of labeling t
     {
       s3: "NO_ENROLLMENT",
       s4: "INACTIVE",
-      s6: "INVOICED",
+      s6: "PREVIOUS_MISSING",
       s2: "PREVIOUS_MISSING",
       s5: "READY",
       s0: "READY",
@@ -143,4 +143,18 @@ test("a missing prior invoice does not block billing for the current month", () 
     }),
     "READY",
   );
+});
+
+test("a cancelled prior invoice leaves no debt that blocks next month", () => {
+  const next = review.shiftPeriod(finance.today().slice(0, 7), 1);
+  const status = (previousInvoice) =>
+    review.billingStatus({
+      enrollment: {
+        startDate: new Date(`${review.shiftPeriod(next, -3)}-01T00:00:00Z`),
+      },
+      previousInvoice,
+      period: next,
+    });
+  assert.equal(status({ status: "VOID" }), "READY");
+  assert.equal(status({ status: "UNPAID" }), "PREVIOUS_UNPAID");
 });

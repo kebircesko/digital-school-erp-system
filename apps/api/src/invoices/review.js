@@ -1,5 +1,9 @@
 "use strict";
-const { registrationDeadline } = require("../common/billing");
+const {
+  invoicesByMonth,
+  registrationDeadline,
+  discountFor,
+} = require("../common/billing");
 const { issueInvoice } = require("./issue");
 const { createHash } = require("node:crypto");
 const {
@@ -25,6 +29,9 @@ const {
   audit,
 } = require("../common/finance");
 
+// Kërkimi i injoron ë/ç dhe shkronjat e mëdha.
+const fold = (value) =>
+  value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 function shiftPeriod(period, months) {
   const { first } = periodDates(period);
   first.setUTCMonth(first.getUTCMonth() + months);
@@ -58,26 +65,32 @@ function billingStatus({
   period,
   studentStatus = "ACTIVE",
 }) {
-  if (invoice) return "INVOICED";
+  if (invoice && invoice.status !== "VOID") return "INVOICED";
   if (!enrollment) return "NO_ENROLLMENT";
   if (studentStatus !== "ACTIVE") return "INACTIVE";
   const firstMonth = enrollment.startDate.toISOString().slice(0, 7) === period;
   if (
     period > today().slice(0, 7) &&
     !firstMonth &&
-    previousInvoice?.status !== "PAID"
+    !["PAID", "VOID"].includes(previousInvoice?.status)
   )
     return previousInvoice ? "PREVIOUS_UNPAID" : "PREVIOUS_MISSING";
   return "READY";
 }
-async function pendingFor(db, period) {
+// `enrollmentId` e kufizon llogaritjen te një nxënës; `waiting` numëron ata që presin muajin paraprak.
+async function pendingFor(db, period, { enrollmentId, waiting } = {}) {
   const { first, last } = checkPeriod(period);
   const previousPeriod = shiftPeriod(period, -1);
   const enrollments = await db.enrollment.findMany({
     where: {
       startDate: { lte: last },
       OR: [{ endDate: null }, { endDate: { gte: first } }],
-      student: { status: "ACTIVE" },
+      student: {
+        status: "ACTIVE",
+        ...(enrollmentId
+          ? { enrollments: { some: { id: enrollmentId } } }
+          : {}),
+      },
     },
     include: {
       student: true,
@@ -106,9 +119,7 @@ async function pendingFor(db, period) {
     }),
   ]);
   const priceMap = new Map(prices.map((p) => [p.enrollmentId, p]));
-  const invoiceMap = new Map(
-    invoices.map((i) => [`${i.studentId}:${i.courseId}:${i.period}`, i]),
-  );
+  const invoiceMap = invoicesByMonth(invoices);
   const attendanceMap = new Map(
     attendance.map((a) => [`${a.studentId}:${a.courseId}:${a.period}`, a]),
   );
@@ -119,16 +130,20 @@ async function pendingFor(db, period) {
     if (seen.has(key)) continue;
     seen.add(key);
     const previous = invoiceMap.get(`${key}:${previousPeriod}`);
-    if (
-      billingStatus({
-        enrollment: e,
-        invoice: invoiceMap.get(`${key}:${period}`),
-        previousInvoice: previous,
-        period,
-        studentStatus: e.student.status,
-      }) !== "READY"
-    )
+    // Kur rreshti është gati, fatura e këtij muaji mund të jetë vetëm e anuluar.
+    const voided = invoiceMap.get(`${key}:${period}`);
+    const status = billingStatus({
+      enrollment: e,
+      invoice: voided,
+      previousInvoice: previous,
+      period,
+      studentStatus: e.student.status,
+    });
+    if (status !== "READY") {
+      if (waiting && status === "PREVIOUS_UNPAID") waiting.unpaid++;
+      if (waiting && status === "PREVIOUS_MISSING") waiting.missing++;
       continue;
+    }
     const previousPaid = previous?.status === "PAID";
     const firstMonth = e.startDate.toISOString().slice(0, 7) === period;
     const currentAttendance = attendanceData(
@@ -143,6 +158,7 @@ async function pendingFor(db, period) {
     };
     const dueDate = registrationDeadline(period, e.startDate);
     const savedPrice = priceMap.get(e.id);
+    const discount = discountFor(e, period);
     const reviewToken = createHash("sha256")
       .update(
         JSON.stringify({
@@ -150,7 +166,7 @@ async function pendingFor(db, period) {
           dueDate,
           version: e.version,
           price: e.monthlyPrice.toFixed(2),
-          discount: e.discount.toFixed(2),
+          discount: discount.toFixed(2),
           snapshot,
           savedPrice: savedPrice
             ? [
@@ -159,6 +175,7 @@ async function pendingFor(db, period) {
                 savedPrice.notes,
               ]
             : null,
+          voided: voided?.id ?? null,
           previous: previous
             ? [previous.id, previous.status, previous.paidAmount.toFixed(2)]
             : null,
@@ -177,9 +194,9 @@ async function pendingFor(db, period) {
       period,
       dueDate,
       monthlyPrice: e.monthlyPrice.toFixed(2),
-      defaultAmount: e.monthlyPrice.minus(e.discount).toFixed(2),
+      defaultAmount: e.monthlyPrice.minus(discount).toFixed(2),
       suggestedAmount: (
-        savedPrice?.amount ?? e.monthlyPrice.minus(e.discount)
+        savedPrice?.amount ?? e.monthlyPrice.minus(discount)
       ).toFixed(2),
       suggestedNotes: savedPrice?.notes ?? "",
       priceDraft: savedPrice
@@ -189,6 +206,9 @@ async function pendingFor(db, period) {
             version: savedPrice.version,
             updatedAt: savedPrice.updatedAt.toISOString(),
           }
+        : null,
+      voidedInvoice: voided
+        ? { number: voided.number, reason: voided.voidReason ?? "" }
         : null,
       previousPeriod,
       previousStatus: previous?.status ?? "NONE",
@@ -244,12 +264,14 @@ class InvoiceReviewController {
     )
       throw new BadRequestException("Renditja është e pavlefshme.");
     const period = q.period ?? today().slice(0, 7);
-    let rows = await pendingFor(this.db, period);
-    if (q.search)
+    const waiting = { unpaid: 0, missing: 0 };
+    let rows = await pendingFor(this.db, period, { waiting });
+    const search = fold(q.search?.trim() ?? "");
+    if (search)
       rows = rows.filter((r) =>
-        `${r.studentName} ${r.courseName} ${r.groupName}`
-          .toLocaleLowerCase()
-          .includes(q.search.toLocaleLowerCase()),
+        fold(`${r.studentName} ${r.courseName} ${r.groupName}`).includes(
+          search,
+        ),
       );
     if (q.studentId) rows = rows.filter((r) => r.studentId === q.studentId);
     const attendanceFor = (row) =>
@@ -313,6 +335,7 @@ class InvoiceReviewController {
       ),
       period,
       summary,
+      waiting,
     };
   }
   async reminders() {
@@ -333,9 +356,9 @@ class InvoiceReviewController {
     checkPeriod(dto.period);
     return atomic(this.db, async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(612040)`;
-      const pending = (await pendingFor(tx, dto.period)).find(
-        (r) => r.enrollmentId === dto.enrollmentId,
-      );
+      const pending = (
+        await pendingFor(tx, dto.period, { enrollmentId: dto.enrollmentId })
+      ).find((r) => r.enrollmentId === dto.enrollmentId);
       if (!pending)
         throw new ConflictException(
           "Regjistrimi nuk është më për aprovim. Rifreskoni listën.",
@@ -366,9 +389,9 @@ class InvoiceReviewController {
     checkPeriod(dto.period);
     return atomic(this.db, async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(612040)`;
-      const pending = (await pendingFor(tx, dto.period)).find(
-        (r) => r.enrollmentId === dto.enrollmentId,
-      );
+      const pending = (
+        await pendingFor(tx, dto.period, { enrollmentId: dto.enrollmentId })
+      ).find((r) => r.enrollmentId === dto.enrollmentId);
       if (!pending || pending.reviewToken !== dto.reviewToken)
         throw new ConflictException(
           "Të dhënat ose çmimi kanë ndryshuar. Rifreskoni listën dhe kontrolloni sërish.",
@@ -403,9 +426,9 @@ class InvoiceReviewController {
         },
       });
       await audit(tx, req.user.id, "INVOICE_PRICE_UPDATE", saved.id);
-      return (await pendingFor(tx, dto.period)).find(
-        (r) => r.enrollmentId === dto.enrollmentId,
-      );
+      return (
+        await pendingFor(tx, dto.period, { enrollmentId: dto.enrollmentId })
+      ).find((r) => r.enrollmentId === dto.enrollmentId);
     });
   }
 }

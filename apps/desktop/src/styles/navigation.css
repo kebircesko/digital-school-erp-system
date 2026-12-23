@@ -14,10 +14,6 @@
   text-transform: uppercase;
   color: #8e8eb8;
 }
-.sidebar nav .nav-section-title:disabled {
-  cursor: default;
-  opacity: 1;
-}
 .nav-section-title svg {
   transition: transform 0.15s ease;
   transform: rotate(-90deg);
@@ -25,8 +21,9 @@
 .nav-section.open .nav-section-title svg {
   transform: none;
 }
-.nav-section-title:disabled svg {
-  visibility: hidden;
+.sidebar nav .nav-section-title:hover,
+.nav-section.open .nav-section-title svg {
+  color: #fff;
 }
 .nav-section > button:not(.nav-section-title) {
   width: 100%;
@@ -193,7 +190,6 @@ kbd {
 /* --- Dashboard: paneli "Sot" dhe udhëzuesi --- */
 .today-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
   gap: 18px;
   margin-bottom: 22px;
 }
@@ -204,17 +200,60 @@ kbd {
   border-radius: 14px;
   padding: 18px 20px;
 }
+.today-schedule {
+  padding: 0;
+}
 .today-schedule h2 {
+  margin: 0;
+}
+.today-toggle {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
   font-size: 15px;
-  margin: 0 0 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.today-toggle:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.today-toggle:hover:not(:disabled) {
+  background: var(--hover);
+}
+.today-toggle[aria-expanded="true"] {
+  border-radius: 14px 14px 0 0;
+}
+.today-toggle svg {
+  flex: none;
+}
+.today-toggle small {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: right;
+}
+.today-toggle svg:last-child {
+  transition: transform 0.15s ease;
+  transform: rotate(-90deg);
+}
+.today-toggle[aria-expanded="true"] svg:last-child,
+.today-toggle:disabled svg {
+  transform: none;
 }
 .today-schedule ul {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 10px 20px 18px;
   display: grid;
   gap: 8px;
 }
@@ -226,6 +265,9 @@ kbd {
   padding: 9px 12px;
   border-radius: 9px;
   background: var(--soft);
+}
+.today-schedule li.now {
+  box-shadow: inset 3px 0 0 var(--accent, #6366b5);
 }
 .today-schedule li strong {
   font-variant-numeric: tabular-nums;
@@ -296,6 +338,17 @@ kbd {
   }
 }
 @media (max-width: 600px) {
+  .today-toggle {
+    flex-wrap: wrap;
+  }
+  .today-toggle > span {
+    flex: 1;
+  }
+  .today-toggle small {
+    order: 1;
+    flex-basis: 100%;
+    text-align: left;
+  }
   .today-schedule li {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
@@ -455,4 +508,65 @@ kbd {
   .auto-reminders-fields {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* --- Menyja "⋯" dhe njoftimet --- */
+.action-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  min-width: 190px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 6px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 35px #0002;
+}
+.action-menu:popover-open {
+  display: grid;
+}
+.action-menu button,
+.row-actions .action-menu button {
+  width: 100%;
+  padding: 10px 11px;
+  font-size: 12px;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+.action-menu button:hover,
+.action-menu button:focus-visible {
+  background: var(--soft);
+}
+.action-menu .menu-danger,
+.row-actions .action-menu .menu-danger {
+  color: #c0343f;
+}
+.dark .action-menu .menu-danger {
+  color: #ff8f98;
+}
+.header-tools .connection.offline {
+  display: flex;
+  color: #c0343f;
+}
+.connection.offline i {
+  background: #c0343f;
+}
+.student-quick-filters,
+.account-preferences {
+  align-items: center;
+  gap: 8px;
+}
+.student-quick-filters [aria-pressed="true"] {
+  color: #fff;
+  background: var(--navy);
+}
+.student-table .student-filters {
+  border-radius: 0;
 }

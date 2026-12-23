@@ -288,14 +288,81 @@ exports.UsersController = UsersController = tslib_1.__decorate(
   ],
   UsersController,
 );
+// Për kë ose për çka u bë veprimi, me emër në vend të ID-së.
+async function auditSubjects(db, rows) {
+  const ids = [
+    ...new Set(
+      rows
+        .map((row) => row.entityId)
+        .filter((id) => /^[0-9a-f-]{36}$/i.test(id ?? "")),
+    ),
+  ];
+  const names = new Map();
+  if (!ids.length) return names;
+  const where = { id: { in: ids } };
+  const student = { select: { firstName: true, lastName: true } };
+  const full = (row) => `${row.firstName} ${row.lastName}`;
+  const found = await Promise.all([
+    db.student
+      .findMany({
+        where,
+        select: { id: true, firstName: true, lastName: true },
+      })
+      .then((list) => list.map((r) => [r.id, full(r)])),
+    db.enrollment
+      .findMany({
+        where,
+        select: { id: true, student, group: { select: { name: true } } },
+      })
+      .then((list) =>
+        list.map((r) => [r.id, `${full(r.student)} · ${r.group.name}`]),
+      ),
+    db.invoice
+      .findMany({
+        where,
+        select: { id: true, number: true, studentName: true },
+      })
+      .then((list) =>
+        list.map((r) => [r.id, `${r.studentName} · ${r.number}`]),
+      ),
+    db.payment
+      .findMany({ where, select: { id: true, number: true, student } })
+      .then((list) =>
+        list.map((r) => [r.id, `${full(r.student)} · ${r.number}`]),
+      ),
+    db.invoicePriceDraft
+      .findMany({
+        where,
+        select: { id: true, enrollment: { select: { student } } },
+      })
+      .then((list) => list.map((r) => [r.id, full(r.enrollment.student)])),
+    ...[db.course, db.group, db.user].map((table) =>
+      table
+        .findMany({ where, select: { id: true, name: true } })
+        .then((list) => list.map((r) => [r.id, r.name])),
+    ),
+    db.adminTask
+      .findMany({ where, select: { id: true, title: true } })
+      .then((list) => list.map((r) => [r.id, r.title])),
+  ]);
+  for (const [id, name] of found.flat()) names.set(id, name);
+  return names;
+}
 let AuditController = class AuditController {
   db;
   constructor(db) {
     this.db = db;
   }
   async list(q) {
+    // `actions` janë veprimet, emri shqip i të cilave përputhet me kërkimin.
     const where = q.search
-      ? { action: { contains: q.search, mode: "insensitive" } }
+      ? {
+          OR: [
+            { action: { contains: q.search, mode: "insensitive" } },
+            { user: { name: { contains: q.search, mode: "insensitive" } } },
+            ...(q.actions ? [{ action: { in: q.actions.split(",") } }] : []),
+          ],
+        }
       : {};
     const [total, items] = await this.db.$transaction([
       this.db.auditLog.count({ where }),
@@ -307,7 +374,15 @@ let AuditController = class AuditController {
         include: { user: { select: { name: true, email: true } } },
       }),
     ]);
-    return (0, query_1.pagination)(total, q, items);
+    const subjects = await auditSubjects(this.db, items);
+    return (0, query_1.pagination)(
+      total,
+      q,
+      items.map((row) => ({
+        ...row,
+        subject: subjects.get(row.entityId) ?? null,
+      })),
+    );
   }
 };
 exports.AuditController = AuditController;

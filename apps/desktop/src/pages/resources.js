@@ -1,6 +1,6 @@
 import { t } from "../services/i18n.js";
-import { euro } from "../services/format";
-import { pill, capacity } from "../components/Pill";
+import { calendarDay, date, dateTime, euro } from "../services/format";
+import { pill, capacity, enrollmentPrice, twoLines } from "../components/Pill";
 export function getResources() {
   const status = {
     key: "status",
@@ -17,7 +17,10 @@ export function getResources() {
       title: t("Kurset"),
       singular: t("kurs"),
       endpoint: "/courses",
-      status: true,
+      status: [
+        ["ACTIVE", t("Aktivë")],
+        ["INACTIVE", t("Joaktivë")],
+      ],
       deletable: true,
       fields: [
         {
@@ -42,6 +45,7 @@ export function getResources() {
           label: t("Kohëzgjatja në muaj"),
           type: "number",
           default: 12,
+          max: 120,
         },
         status,
       ],
@@ -52,6 +56,7 @@ export function getResources() {
         },
         {
           label: t("Çmimi mujor"),
+          office: true,
           render: (r) =>
             r.monthlyPrice === undefined ? "—" : euro(r.monthlyPrice),
         },
@@ -72,7 +77,10 @@ export function getResources() {
       title: t("Grupet"),
       singular: t("grup"),
       endpoint: "/groups",
-      status: true,
+      status: [
+        ["ACTIVE", t("Aktivë")],
+        ["INACTIVE", t("Joaktivë")],
+      ],
       deletable: true,
       fields: [
         {
@@ -108,12 +116,15 @@ export function getResources() {
           label: t("Kohëzgjatja në minuta"),
           type: "number",
           default: 90,
+          min: 15,
+          max: 480,
         },
         {
           key: "capacity",
           label: t("Kapaciteti"),
           type: "number",
           default: 15,
+          max: 500,
         },
         status,
       ],
@@ -128,6 +139,7 @@ export function getResources() {
         },
         {
           label: t("Instruktori"),
+          office: true,
           render: (r) => r.instructor.name,
         },
         {
@@ -168,6 +180,10 @@ export function getResources() {
       title: t("Regjistrimet"),
       singular: t("regjistrim"),
       endpoint: "/enrollments",
+      status: [
+        ["ACTIVE", t("Aktivë")],
+        ["ENDED", t("Të përfunduar")],
+      ],
       editable: false,
       fields: [
         {
@@ -182,12 +198,17 @@ export function getResources() {
           label: t("Grupi"),
           endpoint: "/groups?status=ACTIVE",
           initialLabel: (r) => r.group?.name,
+          // Çmimi i kursit vendoset vetë; mund të ndryshohet më poshtë.
+          onSelect: (group) =>
+            group?.course?.monthlyPrice === undefined
+              ? {}
+              : { monthlyPrice: Number(group.course.monthlyPrice).toFixed(2) },
         },
         {
           key: "startDate",
           label: t("Data e fillimit"),
           type: "date",
-          default: new Date().toISOString().slice(0, 10),
+          default: calendarDay(),
         },
         {
           key: "endDate",
@@ -207,6 +228,7 @@ export function getResources() {
           type: "money",
           default: "0.00",
         },
+        { key: "discountMonths", type: "discountMonths", default: "" },
         {
           key: "offer",
           label: t("Oferta / Shënime"),
@@ -221,27 +243,33 @@ export function getResources() {
         },
         {
           label: t("Kursi / Grupi"),
-          render: (r) => r.course.name + " / " + r.group.name,
+          render: (r) => twoLines(r.course.name, r.group.name),
         },
         {
-          label: t("Fillimi"),
-          render: (r) => r.startDate.slice(0, 10),
-        },
-        {
-          label: t("Përfundimi"),
-          render: (r) => r.endDate?.slice(0, 10) ?? t("Pa afat"),
-        },
-        {
-          label: t("Çmimi / Zbritja"),
+          label: t("Periudha"),
           render: (r) =>
-            r.monthlyPrice === undefined
-              ? "—"
-              : `${r.monthlyPrice} / ${r.discount} €`,
+            twoLines(
+              t("Nga {0}", [date(r.startDate)]),
+              r.endDate ? t("deri {0}", [date(r.endDate)]) : t("Pa afat"),
+            ),
+        },
+        {
+          label: t("Regjistruar më"),
+          render: (r) => (r.createdAt ? dateTime(r.createdAt) : "—"),
+        },
+        {
+          label: t("Çmimi në muaj"),
+          office: true,
+          discount: true,
+          render: (r) =>
+            r.monthlyPrice === undefined ? "—" : enrollmentPrice(r),
         },
         {
           label: t("Statusi"),
           render: (r) =>
-            r.status === "ACTIVE"
+            !r.endDate ||
+            r.endDate.slice(0, 10) > calendarDay() ||
+            (r.status === "ACTIVE" && r.endDate.slice(0, 10) === calendarDay())
               ? pill(t("Aktiv"), "success")
               : pill(t("Përfunduar"), "neutral"),
         },
@@ -263,9 +291,10 @@ export function getResources() {
         },
         {
           key: "password",
-          label: t("Fjalëkalimi (12+ karaktere; lëre bosh për ta ruajtur)"),
+          label: t("Fjalëkalimi (minimum 12 karaktere)"),
+          editLabel: t("Fjalëkalim i ri (lëre bosh për ta mbajtur të vjetrin)"),
           type: "password",
-          required: false,
+          required: "new",
         },
         {
           key: "role",
@@ -289,6 +318,7 @@ export function getResources() {
           label: t("Rivendos 2FA (nëse përdoruesi e ka humbur telefonin)"),
           type: "checkbox",
           default: false,
+          editOnly: true,
         },
       ],
       columns: [
