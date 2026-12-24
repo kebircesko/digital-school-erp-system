@@ -345,6 +345,19 @@ try {
         .locator("nav")
         .getByRole("button", { name: "Faturat", exact: true })
         .click();
+      // Kërkimi pastrohet kur faqja hapet nga menuja; "Kthehu" e ruan.
+      const invoiceSearch = page.getByLabel("Kërko faturë ose pagesë", {
+        exact: true,
+      });
+      const openFromMenu = (name) =>
+        page.locator("nav").getByRole("button", { name, exact: true }).click();
+      await invoiceSearch.fill("Arta");
+      await openFromMenu("Përmbledhja");
+      await page.getByRole("button", { name: "Kthehu", exact: true }).click();
+      assert.equal(await invoiceSearch.inputValue(), "Arta");
+      await openFromMenu("Përmbledhja");
+      await openFromMenu("Faturat");
+      assert.equal(await invoiceSearch.inputValue(), "");
       await page.getByRole("button", { name: "Veprime për F-001" }).click();
       assert.equal(
         await page.getByRole("button", { name: "Anulo", exact: true }).count(),

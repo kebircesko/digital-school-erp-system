@@ -1,3 +1,4 @@
+import { forgetFilters } from "./hooks/useRememberedFilters";
 import { useRemoteChanges } from "./hooks/useRemoteChanges";
 import { t, tm } from "./services/i18n.js";
 import LanguageSelector, { useLanguage } from "./components/LanguageSelector";
@@ -275,6 +276,7 @@ export default function App() {
   function navigate(nextPage, options = {}) {
     setMenuOpen(false);
     setNotice("");
+    forgetFilters(nextPage);
     setRoutes((previous) => [
       ...previous,
       {
