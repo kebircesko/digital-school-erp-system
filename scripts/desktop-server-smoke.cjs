@@ -106,9 +106,11 @@ main()
     console.error(error);
     for (const server of running) {
       await server.stop().catch(() => {});
-      const log = path.join(server.data, "serveri.log");
-      if (fs.existsSync(log))
-        console.error(fs.readFileSync(log, "utf8").slice(-3000));
+      for (const name of ["serveri.log", "postgres.log"]) {
+        const log = path.join(server.data, name);
+        if (fs.existsSync(log))
+          console.error(name, fs.readFileSync(log, "utf8").slice(-3000));
+      }
     }
     process.exit(1);
   });

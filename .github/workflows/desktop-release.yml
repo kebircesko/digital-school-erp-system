@@ -49,7 +49,11 @@ jobs:
         run: |
           node -e 'const p = require("./apps/desktop/package.json"); if (process.env.RELEASE_TAG !== "v" + p.version) throw new Error("Tag and desktop version must match");'
       - name: Build desktop installer
-        run: npm run package:${{ matrix.target }}
+        shell: bash
+        run: |
+          # Pa certifikatë variabli bosh lexohet si rrugë dhe e ndal ndërtimin në macOS.
+          if [ -z "$CSC_LINK" ]; then unset CSC_LINK CSC_KEY_PASSWORD; fi
+          npm run package:${{ matrix.target }}
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL || 'http://127.0.0.1:3000/api' }}
           CSC_LINK: ${{ secrets.CSC_LINK }}

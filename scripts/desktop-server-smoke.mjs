@@ -36,12 +36,18 @@ try {
       directory,
     ],
     {
-      stdio: "inherit",
+      // Programi i Windows-it nuk shkruan në konzolë; dalja merret me tuba.
+      stdio: ["ignore", "pipe", "pipe"],
+      encoding: "utf8",
       timeout: 240000,
       env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
     },
   );
-  if (result.status !== 0) process.exitCode = 1;
+  console.log(result.stdout, result.stderr);
+  if (result.status !== 0) {
+    console.error("Prova dështoi:", result.status, result.signal, result.error);
+    process.exitCode = 1;
+  }
 } finally {
   await rm(directory, { recursive: true, force: true, maxRetries: 5 });
 }
