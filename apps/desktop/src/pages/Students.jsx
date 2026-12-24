@@ -85,6 +85,7 @@ export default function StudentsPage({
     setPage(1);
   }
   const previousSort = useRef(sort);
+  const previousUpdates = useRef(updates);
   useEffect(() => {
     const timer = setTimeout(() => {
       setQuery(search);
@@ -97,7 +98,10 @@ export default function StudentsPage({
     setError("");
     const sorting = previousSort.current !== sort;
     previousSort.current = sort;
-    if (!sorting) setData(null);
+    // Rifreskimi nga një ndryshim tjetër nuk e zbraz listën.
+    const refreshing = previousUpdates.current !== updates;
+    previousUpdates.current = updates;
+    if (!sorting && !refreshing) setData(null);
     api(
       `/students?${new URLSearchParams({
         search: query,

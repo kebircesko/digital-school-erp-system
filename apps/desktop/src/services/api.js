@@ -24,8 +24,11 @@ export function normalizeApiUrl(value) {
   url.pathname = pathname || "/api";
   return url.toString().replace(/\/$/, "");
 }
+// Kur faqja hapet nga vetë serveri (https://DOMAIN), API-ja është në të njëjtën adresë.
 const defaultBase = normalizeApiUrl(
-  import.meta.env.VITE_API_URL ?? "http://127.0.0.1:3000/api",
+  window.location.protocol === "https:"
+    ? `${window.location.origin}/api`
+    : (import.meta.env.VITE_API_URL ?? "http://127.0.0.1:3000/api"),
 );
 let base = defaultBase;
 try {

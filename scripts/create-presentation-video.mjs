@@ -465,7 +465,7 @@ try {
       );
       await page
         .getByRole("dialog")
-        .getByText("Kurset dhe regjistrimet", { exact: true })
+        .getByRole("button", { name: /^Kurset( \(\d+\))?$/ })
         .waitFor();
     },
     7,

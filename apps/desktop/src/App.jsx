@@ -1,3 +1,4 @@
+import { useRemoteChanges } from "./hooks/useRemoteChanges";
 import { t, tm } from "./services/i18n.js";
 import LanguageSelector, { useLanguage } from "./components/LanguageSelector";
 import PdfWorkspace from "./components/PdfWorkspace";
@@ -62,11 +63,19 @@ const SECTION_PAGES = {
 };
 const RESOURCE_PAGES = ["courses", "groups", "enrollments", "users"];
 const PAGES = {
-  dashboard: ({ user, navigate, route, reminders, openReview }) => (
+  dashboard: ({
+    user,
+    navigate,
+    route,
+    reminders,
+    openReview,
+    openSettings,
+  }) => (
     <DashboardPage
       user={user}
       invoiceReminders={reminders}
       openReview={openReview}
+      openSettings={openSettings}
       navigate={navigate}
       focusPayments={route.focusPayments}
     />
@@ -264,6 +273,7 @@ export default function App() {
       window.removeEventListener("focus", load);
     };
   }, [user]);
+  useRemoteChanges(user?.id);
   const route = routes.at(-1);
   const page = route.page;
   useLayoutEffect(() => {
@@ -426,6 +436,8 @@ export default function App() {
     ? paymentReminders.upcoming.total + paymentReminders.overdue.total
     : 0;
   const alertCount = paymentCount + (reminders?.total ?? 0);
+  // Numri te zilja tregon vetëm vonesat; të tjerat janë brenda menysë.
+  const overdueCount = paymentReminders?.overdue.total ?? 0;
   const instructor = user.role === "INSTRUCTOR";
   const navSections = [
     {
@@ -580,11 +592,11 @@ export default function App() {
                 {alertCount > 0 && (
                   <ActionMenu
                     className="billing-alert"
-                    label={t("Njoftimet ({0})", [alertCount])}
+                    label={t("Njoftimet ({0} me vonesë)", [overdueCount])}
                     trigger={
                       <>
                         <Bell size={18} aria-hidden="true" />
-                        {alertCount}
+                        {overdueCount > 0 && overdueCount}
                       </>
                     }
                     items={[
@@ -649,6 +661,7 @@ export default function App() {
                   navigate,
                   reminders,
                   openReview,
+                  openSettings: () => setAccount(true),
                 })}
               </ErrorBoundary>
             </main>

@@ -307,13 +307,13 @@ prindit shtohet te forma e nxënësit. I njëjti njoftim nuk dërgohet dy herë
 brenda 20 orëve në dërgimin masiv. Çdo dërgim ruhet në historikun e nxënësit dhe
 në audit log.
 
-**Kujtesat automatike të pagesave.** Te Përmbledhja → Njoftimet e pagesave,
-administratori i aktivizon dhe cakton sa ditë para afatit dërgohet kujtesa, sa
-shpesh përsëritet pas afatit dhe sa herë gjithsej. Çdo ditë në 09:00 (ora e
-Kosovës) çdo prind merr një email me të gjitha faturat e hapura. Çdo faturë mban
-mend kur është kujtuar, kështu që ekzekutimi i dytë i së njëjtës ditë nuk e
-dërgon sërish; dështimet provohen të nesërmen. "Dërgo tani" e nis menjëherë.
-Kujtesat janë fikur derisa t'i aktivizojë administratori.
+**Kujtesat automatike të pagesave.** Te Llogaria ime (ikona ⚙), administratori i
+aktivizon dhe cakton sa ditë para afatit dërgohet kujtesa, sa shpesh përsëritet
+pas afatit dhe sa herë gjithsej. Çdo ditë në 09:00 (ora e Kosovës) çdo prind
+merr një email me të gjitha faturat e hapura. Çdo faturë mban mend kur është
+kujtuar, kështu që ekzekutimi i dytë i së njëjtës ditë nuk e dërgon sërish;
+dështimet provohen të nesërmen. "Dërgo tani" e nis menjëherë. Kujtesat janë
+fikur derisa t'i aktivizojë administratori.
 
 ## Serveri qendror dhe HTTPS
 
@@ -327,16 +327,20 @@ node scripts/remote-preview.mjs status
 node scripts/remote-preview.mjs stop
 ```
 
-Komanda `start` shfaq adresën HTTPS që vendoset në desktop te **Konfigurimi i
-serverit → Ruaj adresën**. Kërkohet kyçja ekzistuese. Kompjuteri dhe API-ja
-duhet të qëndrojnë ndezur; adresa ndryshon kur tuneli riniset. Kjo lidhje është
-vetëm për provë, pa garanci disponueshmërie. `stop` mbyll tunelin, duke lënë
-serverin lokal aktiv. Gjendja dhe log-u ruhen në `.local/`, jashtë versionimit.
+Komanda `start` shfaq adresën HTTPS për telefon ose shfletues dhe atë për
+desktop (**Konfigurimi i serverit → Ruaj adresën**). Faqja shërbehet nga
+`apps/desktop/dist`, prandaj ndërtojeni më parë. Kërkohet kyçja ekzistuese.
+Kompjuteri dhe API-ja duhet të qëndrojnë ndezur; adresa ndryshon kur tuneli
+riniset. Kjo lidhje është vetëm për provë, pa garanci disponueshmërie. `stop`
+mbyll tunelin, duke lënë serverin lokal aktiv. Gjendja dhe log-u ruhen në
+`.local/`, jashtë versionimit.
 
-Konfigurimi Docker/Caddy është në [deploy/compose.yaml](deploy/compose.yaml).
-Vendosni `ERP_DOMAIN`, `POSTGRES_PASSWORD` dhe `BACKUP_KEY` në ambientin e
-serverit; për fjalëkalimin PostgreSQL përdorni vlerë hex që është e sigurt në
-URL. Domain-i duhet të drejtohet te VPS-ja dhe portat 80/443 të jenë të hapura.
+Për punë të përhershme nga çdo kompjuter dhe çdo rrjet duhet një server që rri
+ndezur (VPS me Docker Compose 2.24+) dhe një domain i drejtuar te ai, me portat
+80/443 të hapura. Konfigurimi është në
+[deploy/compose.yaml](deploy/compose.yaml). Kopjoni `deploy/server.env.example`
+si `deploy/.env` dhe plotësoni `ERP_DOMAIN`, `POSTGRES_PASSWORD` (hex) dhe
+`BACKUP_KEY`; aty vendosen edhe SMTP dhe të dhënat e shkollës. Pastaj:
 
 ```bash
 docker compose -f deploy/compose.yaml build
@@ -345,6 +349,10 @@ docker compose -f deploy/compose.yaml run --rm api npm run db:migrate
 docker compose -f deploy/compose.yaml run --rm -e ADMIN_EMAIL -e ADMIN_PASSWORD api npm run db:seed
 docker compose -f deploy/compose.yaml up -d
 ```
+
+Pastaj çdo kompjuter hap `https://DOMAIN` në shfletues dhe kyçet, pa instaluar
+asgjë; desktop-i përdor `https://DOMAIN/api`. Prova me dy kompjuterë:
+`npm run build && node scripts/integration.mjs --remote`.
 
 Caddy siguron TLS për domain-in. PostgreSQL dhe API-ja nuk publikojnë porta në
 internet; vetëm proxy publikohen në 80/443. `TRUST_PROXY_HOPS=1` përdoret vetëm
@@ -396,15 +404,6 @@ Për me hap aplikacionin desktop, hape terminalin në projekt dhe shkruaj: cd
 ~/Desktop/digital-school-erp npm run dev:local Lëre atë terminal hapur. Në një
 terminal tjetër, shkruaj: cd ~/Desktop/digital-school-erp ELECTRON_DEV=1 npm run
 desktop
-
-Per pc tjeter Lidhja është aktive dhe u verifikua: Në laptopin tjetër:
-
-1. Hape desktop app → Konfigurimi i serverit.
-2. Vendose këtë adresë:
-   https://oil-simultaneously-rocks-nashville.trycloudflare.com/api
-3. Kliko Ruaj adresën, pastaj kyçu me emailin dhe fjalëkalimin ekzistues.
-   Kompjuteri yt dhe serveri duhet të qëndrojnë ndezur. Adresa është e
-   përkohshme dhe ndryshon kur tuneli riniset.
 
 Edhe kjo pjesa bon: lidhja nga PC me Wi-Fi tjetër është përgatitur, por lidhja e
 përkohshme aktualisht nuk është aktive.

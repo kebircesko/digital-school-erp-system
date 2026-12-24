@@ -38,7 +38,8 @@ exports.AppModule = AppModule = tslib_1.__decorate(
         schedule_1.ScheduleModule.forRoot(),
         config_1.ConfigModule.forRoot({ isGlobal: true }),
         throttler_1.ThrottlerModule.forRoot([
-          { ttl: 60000, limit: 120 },
+          // Për veprim dhe IP; disa kompjuterë pas një Wi-Fi ndajnë të njëjtën IP.
+          { ttl: 60000, limit: 600 },
           // 10 tentime në minutë për çdo email nga e njëjta IP: stafi i shkollës
           // pas një IP-je të përbashkët nuk bllokon njëri-tjetrin.
           {

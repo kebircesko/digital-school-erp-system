@@ -1935,8 +1935,7 @@ fieldset {
   background: var(--bg);
 }
 .invoice-list td small,
-.monthly-invoices td small,
-.invoice-lines td small {
+.monthly-invoices td small {
   display: block;
   color: var(--muted);
   margin-top: 4px;
@@ -2435,9 +2434,6 @@ fieldset {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-}
-.invoice-lines table {
-  white-space: normal;
 }
 .invoice-balance {
   display: flex;

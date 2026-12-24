@@ -10,6 +10,8 @@ const app_module_1 = require("./app.module");
 async function bootstrap() {
   const app = await core_1.NestFactory.create(app_module_1.AppModule, {
     bodyParser: false,
+    // Pa këtë, një shfletues i hapur e pengon rinisjen e serverit.
+    forceCloseConnections: true,
   });
   app.use(require("express").json({ limit: "3mb" }));
   app.setGlobalPrefix("api");

@@ -1,11 +1,21 @@
 {$ERP_DOMAIN} {
   encode gzip
-  reverse_proxy /api/* api:3000
 
   header {
     Strict-Transport-Security "max-age=31536000"
     X-Content-Type-Options "nosniff"
   }
 
-  respond "Shkolla Digjitale ERP" 200
+  handle /api/* {
+    reverse_proxy api:3000
+  }
+
+  handle {
+    root * /srv
+    header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-src 'none'; frame-ancestors 'none'; worker-src 'self' blob:; font-src 'self' data: blob:"
+    header /assets/* Cache-Control "public, max-age=31536000, immutable"
+    header /index.html Cache-Control "no-cache"
+    header / Cache-Control "no-cache"
+    file_server
+  }
 }

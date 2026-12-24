@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { t } from "../services/i18n.js";
 import { monthLabel } from "../services/format";
 import { usePaymentFocus } from "../hooks/usePaymentFocus";
@@ -5,6 +6,8 @@ const balanceOf = (row) =>
   Number(row.balance ?? Number(row.amount) - Number(row.paidAmount));
 const sum = (rows) =>
   rows.reduce((total, row) => total + balanceOf(row), 0).toFixed(2);
+// Paguhet gjithmonë muaji më i vjetër, prandaj mjaftojnë të parët.
+const LIMIT = 3;
 export default function OutstandingMonths({
   invoices,
   selectedId,
@@ -13,6 +16,7 @@ export default function OutstandingMonths({
   hideSelected = false,
   focusPayment = false,
 }) {
+  const [showAll, setShowAll] = useState(false);
   const all = [...invoices].sort(
     (a, b) =>
       a.period.localeCompare(b.period) || a.number.localeCompare(b.number),
@@ -24,6 +28,10 @@ export default function OutstandingMonths({
   );
   const paymentRef = usePaymentFocus(focusPayment ? payable?.id : null);
   if (!rows.length) return null;
+  const periods = [...new Set(rows.map((row) => row.period))];
+  // Një muaj i vetëm i fshehur nuk ia vlen një buton.
+  const visible =
+    showAll || periods.length <= LIMIT + 1 ? periods : periods.slice(0, LIMIT);
   const title = hideSelected
     ? t("Borxhe të tjera të këtij nxënësi")
     : t("Muajt e papaguar");
@@ -43,7 +51,7 @@ export default function OutstandingMonths({
           </button>
         )}
       </div>
-      {[...new Set(rows.map((row) => row.period))].map((period) => {
+      {visible.map((period) => {
         const month = rows.filter((row) => row.period === period);
         return (
           <div
@@ -107,6 +115,15 @@ export default function OutstandingMonths({
           </div>
         );
       })}
+      {visible.length < periods.length && (
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => setShowAll(true)}
+        >
+          {t("Shfaq edhe {0} muaj të tjerë", [periods.length - visible.length])}
+        </button>
+      )}
     </section>
   );
 }

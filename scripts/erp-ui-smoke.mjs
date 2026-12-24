@@ -246,7 +246,10 @@ export async function erpDesktopSmoke(credentials) {
       .locator(".invoice-balance")
       .getByText("50.00 €", { exact: true })
       .waitFor();
-    await modal.getByRole("cell", { name: "30.00 €", exact: true }).waitFor();
+    await modal
+      .locator(".profile-row")
+      .getByText("30.00 €", { exact: true })
+      .waitFor();
     await modal.getByRole("button", { name: "Shiko PDF", exact: true }).click();
     const pdfPreview = page.getByRole("dialog", {
       name: "Pamja PDF",

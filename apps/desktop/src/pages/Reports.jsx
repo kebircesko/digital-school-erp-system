@@ -44,8 +44,8 @@ export default function Reports({ initialPreset = "month" }) {
     ...(groupId ? { groupId } : {}),
     ...(method ? { method } : {}),
   }).toString();
+  useEffect(() => setVisible(PAGE), [params]);
   useEffect(() => {
-    setVisible(PAGE);
     setError("");
     if (invalid) {
       setData(null);

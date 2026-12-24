@@ -6,8 +6,42 @@ import { dateTime } from "../services/format";
 import ConfirmDialog from "./ConfirmDialog";
 import { pill } from "./Pill";
 
-// Kujtesat automatike me email: statusi për financën, cilësimet për adminin.
-export default function AutoReminders({ canEdit, onSent }) {
+// Një rresht te Përmbledhja; cilësimet janë te dritarja e llogarisë.
+export function AutoReminderStatus({ openSettings }) {
+  const [state, setState] = useState(null);
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      api("/notifications/reminders")
+        .then((result) => active && setState(result))
+        .catch(() => {});
+    load();
+    window.addEventListener("reminders-updated", load);
+    return () => {
+      active = false;
+      window.removeEventListener("reminders-updated", load);
+    };
+  }, []);
+  if (!state?.settings) return null;
+  const { settings, emailConfigured } = state;
+  return (
+    <p className="auto-reminders-line">
+      {t("Kujtesat automatike:")}{" "}
+      {!settings.enabled
+        ? pill(t("Joaktive"), "neutral")
+        : emailConfigured
+          ? pill(t("Aktive"), "success")
+          : pill(t("Email-i nuk është konfiguruar"), "warning")}
+      {openSettings && (
+        <button type="button" className="text-button" onClick={openSettings}>
+          {t("Cilësimet")}
+        </button>
+      )}
+    </p>
+  );
+}
+// Cilësimet e kujtesave automatike me email, vetëm për adminin.
+export default function AutoReminders() {
   const [state, setState] = useState(null);
   const [form, setForm] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -28,7 +62,7 @@ export default function AutoReminders({ canEdit, onSent }) {
     load(controller.signal);
     return () => controller.abort();
   }, []);
-  if (!state) return null;
+  if (!state?.settings) return null;
   const { settings, lastRun, emailConfigured } = state;
   async function save(event) {
     event.preventDefault();
@@ -47,6 +81,7 @@ export default function AutoReminders({ canEdit, onSent }) {
       });
       setState({ ...state, settings: saved });
       setForm(null);
+      window.dispatchEvent(new Event("reminders-updated"));
       setNotice(t("Cilësimet e kujtesave u ruajtën."));
     } catch (e) {
       setError(e.message);
@@ -69,7 +104,7 @@ export default function AutoReminders({ canEdit, onSent }) {
         result.noEmail,
       ]),
     );
-    onSent?.();
+    window.dispatchEvent(new Event("billing-updated"));
   }
   const number = (key, label, min, max, hint) => (
     <label>
@@ -131,7 +166,7 @@ export default function AutoReminders({ canEdit, onSent }) {
             </small>
           )}
         </div>
-        {canEdit && !form && (
+        {!form && (
           <div className="auto-reminders-actions">
             <button
               className="secondary"

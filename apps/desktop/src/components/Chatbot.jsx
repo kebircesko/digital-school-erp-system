@@ -4,6 +4,8 @@ import { api } from "../services/api";
 import { t, tm } from "../services/i18n.js";
 import { useDialog } from "../hooks/useDialog";
 import { StudentWorkspaceContext } from "./StudentLink";
+import { PaymentEditor } from "./PaymentEditor";
+import { WhatsAppDialog, debtMessage } from "./WhatsAppReminder";
 
 export default function Chatbot() {
   const [open, setOpen] = useState(false);
@@ -12,6 +14,9 @@ export default function Chatbot() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Pagesa ose mesazhi hapet mbi faqe; biseda kthehet kur mbyllet.
+  const [paying, setPaying] = useState(null);
+  const [messaging, setMessaging] = useState(null);
   const openStudent = useContext(StudentWorkspaceContext);
   const request = useRef(null);
   const conversation = useRef(null);
@@ -63,6 +68,7 @@ export default function Chatbot() {
             role: "assistant",
             content: result.reply,
             students: result.students,
+            groups: result.groups,
             fromModel: Boolean(result.fromModel),
           },
         ]);
@@ -76,6 +82,11 @@ export default function Chatbot() {
       setBusy(false);
     }
   }
+  const back = () => {
+    setPaying(null);
+    setMessaging(null);
+    setOpen(true);
+  };
   return (
     <>
       <button
@@ -150,7 +161,7 @@ export default function Chatbot() {
                   <h3>{t("Si mund t’ju ndihmoj?")}</h3>
                   <p>
                     {t(
-                      "Kërkoni një nxënës, kontrolloni muajt pa faturë ose pagesat e muajit. Mund të bëni edhe pyetje të tjera.",
+                      "Pyetni për borxhet, pagesat, grupet ose mungesat. Mund të shkruani edhe “Ardi pagoi 40 € cash” dhe pagesa ju del gati për konfirmim.",
                     )}
                   </p>
                 </div>
@@ -164,18 +175,60 @@ export default function Chatbot() {
                   {!!message.students?.length && (
                     <div className="chatbot-results">
                       {message.students.map((student, i) => (
-                        <button
+                        <div
                           key={`${student.id}:${i}`}
-                          type="button"
-                          onClick={() => {
-                            setOpen(false);
-                            openStudent(student.id);
-                          }}
+                          className="chatbot-result"
                         >
-                          <strong>{student.name}</strong>
-                          <span>{student.detail}</span>
-                          <small>{t("Hap profilin →")}</small>
-                        </button>
+                          <button
+                            type="button"
+                            title={t("Hap profilin")}
+                            onClick={() => {
+                              setOpen(false);
+                              openStudent(student.id);
+                            }}
+                          >
+                            <strong>{student.name}</strong>
+                            <span>{student.detail}</span>
+                          </button>
+                          {student.debt && (
+                            <div className="chatbot-actions">
+                              <button
+                                type="button"
+                                className="primary"
+                                onClick={() => {
+                                  setOpen(false);
+                                  setPaying(student);
+                                }}
+                              >
+                                {student.payment
+                                  ? t("Hape pagesën")
+                                  : t("Paguaj")}
+                              </button>
+                              {!student.payment && (
+                                <button
+                                  type="button"
+                                  className="secondary"
+                                  onClick={() => {
+                                    setOpen(false);
+                                    setMessaging(student.debt);
+                                  }}
+                                >
+                                  WhatsApp
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {!!message.groups?.length && (
+                    <div className="chatbot-results">
+                      {message.groups.map((group) => (
+                        <div key={group.id} className="chatbot-result">
+                          <strong>{group.name}</strong>
+                          <span>{group.detail}</span>
+                        </div>
                       ))}
                     </div>
                   )}
@@ -190,9 +243,11 @@ export default function Chatbot() {
             {!messages.length && (
               <div className="chatbot-suggestions">
                 {[
+                  "Kush ka borxhin më të vjetër?",
+                  "Sa kemi marrë sot?",
+                  "Cilat grupe kanë vende të lira?",
+                  "Kush ka munguar më së shumti?",
                   "Cilët nxënës kanë muaj pa faturë?",
-                  "Sa pagesa kemi marrë këtë muaj?",
-                  "Gjeje një nxënës",
                 ].map((question) => (
                   <button
                     type="button"
@@ -237,11 +292,42 @@ export default function Chatbot() {
             </form>
             <small className="chatbot-note">
               {t(
-                "AI mund të gabojë. Verifikoni përgjigjet. Asistenti nuk ndryshon të dhëna.",
+                "AI mund të gabojë, prandaj kontrolloni përgjigjet. Asistenti nuk regjistron asgjë pa konfirmimin tuaj.",
               )}
             </small>
           </section>
         </div>
+      )}
+      {paying && (
+        <PaymentEditor
+          initialStudentId={paying.id}
+          initialLabel={paying.name}
+          initialAmount={paying.payment?.amount}
+          initialMethod={paying.payment?.method}
+          initialDate={paying.payment?.paidAt}
+          close={back}
+          saved={(payment) => {
+            setMessages((previous) => [
+              ...previous,
+              {
+                role: "assistant",
+                content: t("Pagesa u regjistrua: {0}, {1} €.", [
+                  paying.name,
+                  payment.amount,
+                ]),
+              },
+            ]);
+            back();
+          }}
+        />
+      )}
+      {messaging && (
+        <WhatsAppDialog
+          name={messaging.studentName}
+          phone={messaging.parentPhone}
+          message={debtMessage(messaging)}
+          close={back}
+        />
       )}
     </>
   );

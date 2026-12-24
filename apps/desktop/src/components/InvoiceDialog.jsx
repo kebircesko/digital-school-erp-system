@@ -278,6 +278,8 @@ export function InvoiceDialog({
     setRevision((v) => v + 1);
     saved?.();
   }
+  // Kur e vetmja faturë e papaguar është kjo, lista do ta përsëriste.
+  const otherDebts = debts?.some((row) => row.id !== id);
   const outstanding = debts && (
     <OutstandingMonths
       invoices={debts}
@@ -346,7 +348,10 @@ export function InvoiceDialog({
             </h2>
             {invoice && (
               <p>
-                {invoice.studentName} · {monthLabel(invoice.period)}
+                <StudentLink id={invoice.studentId}>
+                  {invoice.studentName}
+                </StudentLink>{" "}
+                · {monthLabel(invoice.period)}
               </p>
             )}
           </div>
@@ -429,32 +434,27 @@ export function InvoiceDialog({
                     </p>
                   )}
                   {payment && older && outstanding}
-                  <dl className="invoice-facts">
+                  <div className="invoice-summary">
                     <div>
-                      <dt>{t("Nxënësi")}</dt>
-                      <dd>
-                        <StudentLink id={invoice.studentId}>
-                          {invoice.studentName}
-                        </StudentLink>
-                      </dd>
+                      <span>{t("Kursi")}</span>
+                      <strong>
+                        {invoice.courseName}
+                        <small>{invoice.groupName}</small>
+                      </strong>
                     </div>
                     <div>
-                      <dt>{t("Data e faturës")}</dt>
-                      <dd>
+                      <span>{t("Data e faturës")}</span>
+                      <strong>
                         <RegisteredDate
                           day={invoice.issuedAt}
                           at={invoice.createdAt}
                         />
-                      </dd>
+                      </strong>
                     </div>
                     <div>
-                      <dt>{t("Muaji")}</dt>
-                      <dd>{monthLabel(invoice.period)}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("Afati i pagesës")}</dt>
-                      <dd>
-                        {date(invoice.dueDate)}{" "}
+                      <span>{t("Afati i pagesës")}</span>
+                      <div className="invoice-due">
+                        <strong>{date(invoice.dueDate)}</strong>
                         <PaymentDeadline invoice={invoice} day={day} />
                         {invoice.canUpdateDeadline &&
                           invoice.registrationDueDate !==
@@ -471,35 +471,19 @@ export function InvoiceDialog({
                                   ])}
                             </button>
                           )}
-                      </dd>
+                      </div>
                     </div>
-                  </dl>
-                  <div className="table-scroll invoice-lines">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t("Përshkrimi")}</th>
-                          <th>{t("Sasia")}</th>
-                          <th>{t("Çmimi")}</th>
-                          <th>{t("Zbritja")}</th>
-                          <th>{t("Total")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td>
-                            {invoice.courseName}
-                            <small>{invoice.groupName}</small>
-                          </td>
-                          <td>1</td>
-                          <td>{money(invoice.subtotal)}</td>
-                          <td>{money(invoice.discount)}</td>
-                          <td>
-                            <strong>{money(invoice.amount)}</strong>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
+                    {Number(invoice.discount) > 0 && (
+                      <div>
+                        <span>{t("Çmimi")}</span>
+                        <strong>
+                          {money(invoice.subtotal)}
+                          <small>
+                            {t("Zbritja")}: {money(invoice.discount)}
+                          </small>
+                        </strong>
+                      </div>
+                    )}
                   </div>
                   <div className="invoice-balance">
                     <span>
@@ -520,73 +504,51 @@ export function InvoiceDialog({
               {payment && !debts && (
                 <p role="status">{t("Duke kontrolluar muajt e papaguar…")}</p>
               )}
-              {!(payment && older) && outstanding}
+              {canPay && outstanding}
               {!canPay && (
                 <>
                   <h3 className="section-label">
                     {t("Pagesat e kësaj fature")}
                   </h3>
                   {allocations.length ? (
-                    <div className="table-scroll">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>{t("Data")}</th>
-                            <th>{t("Lloji i pagesës")}</th>
-                            <th>{t("Paguar në")}</th>
-                            <th>{t("Shuma")}</th>
-                            {user?.role === "ADMIN" && (
-                              <th aria-label={t("Veprimet")} />
-                            )}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {allocations.map((a) => (
-                            <tr key={a.id}>
-                              <td>
-                                <RegisteredDate
-                                  day={a.payment.paidAt}
-                                  at={a.payment.createdAt}
-                                />
-                              </td>
-                              <td>
-                                {a.payment.method === "CASH"
-                                  ? t("Të gatshme (Cash)")
-                                  : t("Bankë")}
-                              </td>
-                              <td>
-                                {a.payment.method === "CASH"
-                                  ? t("Arka zyre")
-                                  : t("Bankë")}
-                              </td>
-                              <td>{money(a.amount)}</td>
-                              {user?.role === "ADMIN" && (
-                                <td className="cancel-payment-cell">
-                                  <button
-                                    type="button"
-                                    className="text-button cancel-payment"
-                                    disabled={paymentBusy}
-                                    onClick={() =>
-                                      setCancelling({
-                                        ...a.payment,
-                                        allocated: a.amount,
-                                      })
-                                    }
-                                  >
-                                    {t("Anulo pagesën")}
-                                  </button>
-                                </td>
-                              )}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    allocations.map((a) => (
+                      <div className="profile-row" key={a.id}>
+                        <div>
+                          <RegisteredDate
+                            day={a.payment.paidAt}
+                            at={a.payment.createdAt}
+                          />
+                          <small>
+                            {a.payment.method === "CASH"
+                              ? t("Para të gatshme")
+                              : t("Bankë")}
+                            {a.payment.user && ` · ${a.payment.user.name}`}
+                          </small>
+                        </div>
+                        <strong>{money(a.amount)}</strong>
+                        {user?.role === "ADMIN" && (
+                          <button
+                            type="button"
+                            className="text-button cancel-payment"
+                            disabled={paymentBusy}
+                            onClick={() =>
+                              setCancelling({
+                                ...a.payment,
+                                allocated: a.amount,
+                              })
+                            }
+                          >
+                            {t("Anulo pagesën")}
+                          </button>
+                        )}
+                      </div>
+                    ))
                   ) : (
                     <p className="invoice-empty">
                       {t("Ende nuk është regjistruar pagesë.")}
                     </p>
                   )}
+                  {!(payment && older) && otherDebts && outstanding}
                 </>
               )}
             </>

@@ -24,6 +24,10 @@ let DashboardController = class DashboardController {
       },
     );
   }
+  // Çdo veprim shënohet te historiku, prandaj numri i tij tregon nëse ndryshoi diçka.
+  async changes() {
+    return { version: await this.db.auditLog.count() };
+  }
   async get(req) {
     return this.db.$transaction(
       async (tx) => {
@@ -132,6 +136,12 @@ tslib_1.__decorate(
   ],
   DashboardController.prototype,
   "reminders",
+  null,
+);
+tslib_1.__decorate(
+  [(0, common_1.Get)("changes"), tslib_1.__metadata("design:paramtypes", [])],
+  DashboardController.prototype,
+  "changes",
   null,
 );
 tslib_1.__decorate(

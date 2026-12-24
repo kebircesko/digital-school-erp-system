@@ -15,6 +15,7 @@ export default function StudentExtras({ student, role }) {
   const [grades, setGrades] = useState([]),
     [notifications, setNotifications] = useState([]),
     [period, setPeriod] = useState(previousMonth()),
+    [allGrades, setAllGrades] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -58,7 +59,7 @@ export default function StudentExtras({ student, role }) {
         {grades.length ? (
           <table>
             <tbody>
-              {grades.slice(0, 10).map((grade) => (
+              {grades.slice(0, allGrades ? undefined : 10).map((grade) => (
                 <tr key={grade.id}>
                   <td>{date(grade.date)}</td>
                   <td>{grade.course.name}</td>
@@ -74,6 +75,15 @@ export default function StudentExtras({ student, role }) {
           </table>
         ) : (
           <p className="muted">{t("Ende nuk ka nota.")}</p>
+        )}
+        {!allGrades && grades.length > 10 && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setAllGrades(true)}
+          >
+            {t("Shfaq të gjitha ({0})", [grades.length])}
+          </button>
         )}
       </section>
       {canNotify && (

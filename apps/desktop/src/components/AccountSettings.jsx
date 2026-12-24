@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { Moon, ShieldCheck, Sun } from "lucide-react";
 import { t, tm } from "../services/i18n.js";
 import { api } from "../services/api";
+import AutoReminders from "./AutoReminders";
 import LanguageSelector from "./LanguageSelector";
 import { useDialog } from "../hooks/useDialog";
 
@@ -132,6 +133,7 @@ export default function AccountSettings({
             {t("Ndrysho temën")}
           </button>
         </div>
+        {user.role === "ADMIN" && <AutoReminders />}
 
         <form onSubmit={changePassword}>
           <h3>{t("Ndrysho fjalëkalimin")}</h3>

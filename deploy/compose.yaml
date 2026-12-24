@@ -17,7 +17,12 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      target: api
     restart: unless-stopped
+    # Vlerat opsionale (SMTP, SCHOOL_*, asistenti) lexohen nga deploy/.env.
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql://erp:${POSTGRES_PASSWORD}@db:5432/digital_school
       CORS_ORIGINS: app://erp
@@ -32,7 +37,10 @@ services:
     volumes:
       - backups:/data/backups
   proxy:
-    image: caddy:2
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
     restart: unless-stopped
     environment:
       ERP_DOMAIN: ${ERP_DOMAIN:?Vendosni ERP_DOMAIN}
@@ -40,7 +48,6 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

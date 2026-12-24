@@ -10,11 +10,18 @@ RUN apt-get update \
 RUN npm ci
 COPY apps/api apps/api
 COPY packages/shared packages/shared
+COPY apps/desktop apps/desktop
 RUN npm run db:generate \
     && npm run build -w @erp/shared \
-    && npm run build -w @erp/api
+    && npm run build -w @erp/api \
+    && npm run build -w @erp/desktop
 
-FROM node:22-bookworm-slim
+# Faqja web dhe proxy HTTPS: çdo kompjuter hyn me shfletues te https://DOMAIN.
+FROM caddy:2 AS web
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/apps/desktop/dist /srv
+
+FROM node:22-bookworm-slim AS api
 WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssl poppler-utils \

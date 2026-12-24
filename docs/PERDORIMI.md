@@ -14,11 +14,23 @@ Hapni aplikacionin dhe kyçuni me llogarinë tuaj. Administratori fillestar
 krijohet nga `ADMIN_EMAIL` dhe `ADMIN_PASSWORD` gjatë instalimit. Më vonë
 fjalëkalimet ndryshohen te **Përdoruesit**.
 
-Te **Konfigurimi i serverit** në login vendosni adresën që ju jep
-administratori, për shembull `https://erp.shkolla.com/api`. Të gjithë
+Kur shkolla ka server, hapni adresën e tij (p.sh. `https://erp.shkolla.com`) në
+shfletues nga cilido kompjuter dhe rrjet; nuk duhet asnjë konfigurim.
+
+Në aplikacionin desktop, te **Konfigurimi i serverit** në login vendosni adresën
+që ju jep administratori, për shembull `https://erp.shkolla.com/api`. Të gjithë
 kompjuterët e shkollës duhet të përdorin të njëjtën adresë. Adresa lokale
 `http://127.0.0.1:3000/api` funksionon vetëm kur serveri është aktiv në të
 njëjtin kompjuter.
+
+## Asistenti AI
+
+Administratori dhe financa mund të pyesin për borxhet, pagesat e marra (ditë,
+javë ose muaj), pagesën e fundit të një nxënësi, vendet e lira në grupe,
+mungesat dhe muajt pa faturë. Nga lista e borxheve hapet pagesa ose mesazhi
+WhatsApp. Kur shkruani "Ardi pagoi 40 € cash", pagesa del e plotësuar;
+regjistrohet vetëm kur e konfirmoni. Shifrat vijnë nga databaza dhe nuk i
+dërgohen Groq.
 
 ## Puna e shpejtë nga çdo faqe
 
@@ -158,11 +170,13 @@ Te **Përmbledhja → Njoftimet e pagesave**, administratori dhe financat shohin
 faturat me afat sot ose brenda 7 ditëve dhe, në filtrin **Me vonesë**, afatet e
 kaluara. Çdo listë shfaq deri në 20 fatura me afatet më të hershme dhe numrin e
 plotë të faturave. Numrat janë fatura; një nxënës mund të ketë disa kurse.
-Klikoni numrin e faturës për ta hapur dhe regjistruar pagesën. Butoni
-**Pagesat** në shiritin e sipërm hap Përmbledhjen prej çdo faqeje. Njoftimet
-rifreskohen çdo minutë dhe pas regjistrimit të pagesës. Afati merret nga fatura;
-për faturat mujore llogaritet sipas ditës së regjistrimit në muajin pasues.
-Ditët llogariten sipas kalendarit Europe/Tirane.
+Klikoni numrin e faturës për ta hapur dhe regjistruar pagesën. Zilja në shiritin
+e sipërm tregon numrin e faturave me vonesë; menyja e saj hap edhe pagesat me
+afat të afërt dhe faturat për t'u përgatitur. Kur një përdorues tjetër
+regjistron diçka, listat e hapura rifreskohen vetë brenda pak sekondash.
+Njoftimet rifreskohen çdo minutë dhe pas regjistrimit të pagesës. Afati merret
+nga fatura; për faturat mujore llogaritet sipas ditës së regjistrimit në muajin
+pasues. Ditët llogariten sipas kalendarit Europe/Tirane.
 
 Emri i nxënësit është i klikueshëm në listën e nxënësve, regjistrimet e fundit,
 faturat, listën mujore, regjistrimet në kurse dhe raportet. Hapet profili me

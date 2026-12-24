@@ -19,6 +19,7 @@ export default function DashboardPage({
   openReview,
   navigate,
   focusPayments,
+  openSettings,
 }) {
   const [data, setData] = useState(null),
     [error, setError] = useState("");
@@ -149,6 +150,7 @@ export default function DashboardPage({
               reminders={data.financial.reminders}
               refresh={load}
               canEmail={user.role === "ADMIN"}
+              openSettings={openSettings}
             />
           )}
         </>

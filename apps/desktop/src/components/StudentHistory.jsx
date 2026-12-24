@@ -20,6 +20,9 @@ import RegisteredDate from "./RegisteredDate";
 import DiscountDialog from "./DiscountDialog";
 import EndEnrollmentDialog from "./EndEnrollmentDialog";
 import MissingInvoiceMonths from "./MissingInvoiceMonths";
+import YearList from "./YearList";
+import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
+import { centsMoney, moneyCents } from "../services/money.mjs";
 const LIMIT = 6;
 function ShowAll({ rows, all, show }) {
   if (all || rows.length <= LIMIT) return null;
@@ -28,6 +31,29 @@ function ShowAll({ rows, all, show }) {
       {t("Shfaq të gjitha ({0})", [rows.length])}
     </button>
   );
+}
+const total = (rows, field) =>
+  rows.reduce((sum, row) => sum + (moneyCents(String(row[field])) ?? 0n), 0n);
+const plural = (count, one, many) => (count === 1 ? t(one) : t(many, [count]));
+function invoiceYear(rows) {
+  const valid = rows.filter((row) => row.status !== "VOID");
+  const debt = total(valid, "amount") - total(valid, "paidAmount");
+  return (
+    <>
+      {plural(valid.length, "1 faturë", "{0} fatura")} ·{" "}
+      {centsMoney(total(valid, "amount"))} €
+      {debt > 0n && (
+        <em>
+          {" "}
+          · {t("borxh")} {centsMoney(debt)} €
+        </em>
+      )}
+    </>
+  );
+}
+function paymentYear(rows) {
+  const valid = rows.filter((row) => !row.reversedAt);
+  return `${plural(valid.length, "1 pagesë", "{0} pagesa")} · ${centsMoney(total(valid, "amount"))} €`;
 }
 export default function StudentHistory({
   id,
@@ -43,12 +69,13 @@ export default function StudentHistory({
 }) {
   const [invoice, setInvoice] = useState(null);
   const [revision, setRevision] = useState(0);
+  const updates = useSchoolUpdates();
   const [ending, setEnding] = useState(null);
   const [discounting, setDiscounting] = useState(null);
   const [paying, setPaying] = useState(false);
   const [notice, setNotice] = useState("");
-  const [allInvoices, setAllInvoices] = useState(false);
-  const [allPayments, setAllPayments] = useState(false);
+  const [allEnrollments, setAllEnrollments] = useState(false);
+  const [chosen, setChosen] = useState(null);
   useDialog(close, false, !invoice && !ending && !paying && !discounting);
   const [data, setData] = useState(null),
     [error, setError] = useState("");
@@ -64,7 +91,7 @@ export default function StudentHistory({
         if (!controller.signal.aborted) setError(e.message);
       });
     return () => controller.abort();
-  }, [id, revision]);
+  }, [id, revision, updates]);
   async function document(kind, row) {
     try {
       await download(`/${kind}/${row.id}/pdf`, row.number + ".pdf", true);
@@ -120,6 +147,28 @@ export default function StudentHistory({
         saved={() => setRevision((v) => v + 1)}
       />
     );
+  const tabs = [
+    data?.invoices && ["invoices", t("Faturat"), data.invoices.length],
+    data?.payments && ["payments", t("Pagesat"), data.payments.length],
+    data && ["courses", t("Kurset"), data.enrollments.length],
+    (student || canManageTasks) && [
+      "notes",
+      student ? t("Notat dhe njoftimet") : t("Detyrat"),
+    ],
+  ].filter(Boolean);
+  const tab = tabs.some(([key]) => key === chosen) ? chosen : tabs[0]?.[0];
+  // Regjistrimet aktive të parat; të përfunduarat pas tyre.
+  const enrollments = [...(data?.enrollments ?? [])].sort(
+    (a, b) => (b.status === "ACTIVE") - (a.status === "ACTIVE"),
+  );
+  // Grupet ku nxënësi mëson sot.
+  const current = enrollments.filter(
+    (e) =>
+      e.startDate.slice(0, 10) <= calendarDay() &&
+      (e.endDate
+        ? e.endDate.slice(0, 10) >= calendarDay()
+        : e.status === "ACTIVE"),
+  );
   return (
     <div className="modal-backdrop">
       <section
@@ -167,6 +216,18 @@ export default function StudentHistory({
                 <div>
                   <dt>{t("Regjistruar më")}</dt>
                   <dd>{dateTime(student.createdAt)}</dd>
+                </div>
+              )}
+              {data && (
+                <div className="profile-group">
+                  <dt>{current.length > 1 ? t("Grupet") : t("Grupi")}</dt>
+                  {current.map((e) => (
+                    <dd key={e.id}>
+                      {e.group.name}
+                      <small>{e.course.name}</small>
+                    </dd>
+                  ))}
+                  {!current.length && <dd>{t("Pa grup")}</dd>}
                 </div>
               )}
             </dl>
@@ -217,12 +278,35 @@ export default function StudentHistory({
             <MissingInvoiceMonths data={data.missingInvoices} />
           </section>
         )}
-        {data?.invoices?.length > 0 && (
-          <section className="profile-section">
-            <h3>{t("Faturat")}</h3>
-            {data.invoices
-              .slice(0, allInvoices ? undefined : LIMIT)
-              .map((i) => (
+        {(data || error) && (
+          <div
+            className="workspace-tabs profile-tabs"
+            role="group"
+            aria-label={t("Pjesët e profilit")}
+          >
+            {tabs.map(([key, label, count]) => (
+              <button
+                key={key}
+                type="button"
+                className={tab === key ? "active" : ""}
+                aria-pressed={tab === key}
+                onClick={() => setChosen(key)}
+              >
+                {label}
+                {count > 0 && ` (${count})`}
+              </button>
+            ))}
+          </div>
+        )}
+        {tab === "invoices" &&
+          (data.invoices.length ? (
+            <YearList
+              key="invoices"
+              rows={data.invoices}
+              yearOf={(row) => row.period.slice(0, 4)}
+              summary={invoiceYear}
+            >
+              {(i) => (
                 <div className="profile-row" key={i.id}>
                   <div>
                     <button
@@ -241,7 +325,7 @@ export default function StudentHistory({
                     {invoiceStatuses[i.status]}
                   </span>
                   <strong>
-                    {i.amount} €
+                    {euro(i.amount)}
                     {i.status === "PARTIAL" && (
                       <small>{t("paguar {0} €", [i.paidAmount])}</small>
                     )}
@@ -254,20 +338,20 @@ export default function StudentHistory({
                     PDF
                   </button>
                 </div>
-              ))}
-            <ShowAll
-              rows={data.invoices}
-              all={allInvoices}
-              show={() => setAllInvoices(true)}
-            />
-          </section>
-        )}
-        {data?.payments?.length > 0 && (
-          <section className="profile-section">
-            <h3>{t("Pagesat")}</h3>
-            {data.payments
-              .slice(0, allPayments ? undefined : LIMIT)
-              .map((p) => (
+              )}
+            </YearList>
+          ) : (
+            <p className="muted">{t("Ende nuk ka fatura.")}</p>
+          ))}
+        {tab === "payments" &&
+          (data.payments.length ? (
+            <YearList
+              key="payments"
+              rows={data.payments}
+              yearOf={(row) => row.paidAt.slice(0, 4)}
+              summary={paymentYear}
+            >
+              {(p) => (
                 <div className="profile-row" key={p.id}>
                   <div>
                     <RegisteredDate day={p.paidAt} at={p.createdAt} />
@@ -280,7 +364,7 @@ export default function StudentHistory({
                   {p.reversedAt && (
                     <span className="invoice-state void">{t("Anuluar")}</span>
                   )}
-                  <strong>{p.amount} €</strong>
+                  <strong>{euro(p.amount)}</strong>
                   <button
                     className="secondary"
                     aria-label={t("PDF për {0}", [p.number])}
@@ -289,71 +373,84 @@ export default function StudentHistory({
                     PDF
                   </button>
                 </div>
+              )}
+            </YearList>
+          ) : (
+            <p className="muted">{t("Ende nuk ka pagesa.")}</p>
+          ))}
+        {tab === "courses" && !enrollments.length && (
+          <p className="muted">{t("Ende nuk është regjistruar në kurs.")}</p>
+        )}
+        {tab === "courses" && (
+          <section>
+            {enrollments
+              .slice(0, allEnrollments ? undefined : LIMIT)
+              .map((e) => (
+                <div className="profile-row" key={e.id}>
+                  <div>
+                    {e.course.name} / {e.group.name}
+                    <small>
+                      {date(e.startDate)} →{" "}
+                      {e.endDate ? date(e.endDate) : t("Pa afat")}
+                      {e.createdAt &&
+                        ` · ${t("regjistruar {0}", [dateTime(e.createdAt)])}`}
+                      {e.monthlyPrice !== undefined &&
+                        ` · ${euro(e.monthlyPrice)}${discountText(e) && ` · ${discountText(e)}`}`}
+                    </small>
+                  </div>
+                  {canManageEnrollments && e.status === "ACTIVE" && (
+                    <button
+                      className="secondary"
+                      onClick={() =>
+                        setDiscounting({
+                          ...e,
+                          lastInvoiced: (data.invoices ?? [])
+                            .filter(
+                              (row) =>
+                                row.enrollmentId === e.id &&
+                                row.status !== "VOID",
+                            )
+                            .map((row) => row.period)
+                            .sort()
+                            .at(-1),
+                        })
+                      }
+                    >
+                      {Number(e.discount) > 0
+                        ? t("Ndrysho zbritjen")
+                        : t("Shto zbritje")}
+                    </button>
+                  )}
+                  {canManageEnrollments &&
+                    e.status === "ACTIVE" &&
+                    e.startDate.slice(0, 10) <= calendarDay() &&
+                    (!e.endDate || e.endDate.slice(0, 10) >= calendarDay()) && (
+                      <button
+                        className="secondary"
+                        aria-label={t("Largo {0} nga {1}", [
+                          name,
+                          e.group.name,
+                        ])}
+                        onClick={() => setEnding(e)}
+                      >
+                        {t("Largo nga grupi")}
+                      </button>
+                    )}
+                </div>
               ))}
             <ShowAll
-              rows={data.payments}
-              all={allPayments}
-              show={() => setAllPayments(true)}
+              rows={enrollments}
+              all={allEnrollments}
+              show={() => setAllEnrollments(true)}
             />
           </section>
         )}
-        {data?.enrollments.length > 0 && (
-          <section className="profile-section">
-            <h3>{t("Kurset dhe regjistrimet")}</h3>
-            {data.enrollments.map((e) => (
-              <div className="profile-row" key={e.id}>
-                <div>
-                  {e.course.name} / {e.group.name}
-                  <small>
-                    {date(e.startDate)} →{" "}
-                    {e.endDate ? date(e.endDate) : t("Pa afat")}
-                    {e.createdAt &&
-                      ` · ${t("regjistruar {0}", [dateTime(e.createdAt)])}`}
-                    {e.monthlyPrice !== undefined &&
-                      ` · ${euro(e.monthlyPrice)}${discountText(e) && ` · ${discountText(e)}`}`}
-                  </small>
-                </div>
-                {canManageEnrollments && e.status === "ACTIVE" && (
-                  <button
-                    className="secondary"
-                    onClick={() =>
-                      setDiscounting({
-                        ...e,
-                        lastInvoiced: (data.invoices ?? [])
-                          .filter(
-                            (row) =>
-                              row.enrollmentId === e.id &&
-                              row.status !== "VOID",
-                          )
-                          .map((row) => row.period)
-                          .sort()
-                          .at(-1),
-                      })
-                    }
-                  >
-                    {Number(e.discount) > 0
-                      ? t("Ndrysho zbritjen")
-                      : t("Shto zbritje")}
-                  </button>
-                )}
-                {canManageEnrollments &&
-                  e.status === "ACTIVE" &&
-                  e.startDate.slice(0, 10) <= calendarDay() &&
-                  (!e.endDate || e.endDate.slice(0, 10) >= calendarDay()) && (
-                    <button
-                      className="secondary"
-                      aria-label={t("Largo {0} nga {1}", [name, e.group.name])}
-                      onClick={() => setEnding(e)}
-                    >
-                      {t("Largo nga grupi")}
-                    </button>
-                  )}
-              </div>
-            ))}
-          </section>
+        {tab === "notes" && (
+          <>
+            {student && <StudentExtras student={student} role={role} />}
+            {canManageTasks && <AdminTasks studentId={id} />}
+          </>
         )}
-        {student && <StudentExtras student={student} role={role} />}
-        {canManageTasks && <AdminTasks studentId={id} />}
         <div className="modal-actions">
           <button className="secondary" onClick={close}>
             {t("Mbyll")}

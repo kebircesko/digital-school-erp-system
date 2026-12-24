@@ -139,8 +139,7 @@
   gap: 8px;
   margin-top: 12px;
 }
-.chatbot-results button {
-  text-align: left;
+.chatbot-result {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px;
@@ -148,8 +147,26 @@
   gap: 4px;
   background: var(--surface);
 }
-.chatbot-results span,
-.chatbot-results small {
+.chatbot-result > button {
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.chatbot-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.chatbot-actions button {
+  min-height: 32px;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+.chatbot-result span {
   color: var(--muted);
   font-size: 11px;
 }

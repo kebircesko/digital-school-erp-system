@@ -10,12 +10,13 @@ import { StudentWorkspaceContext } from "./StudentLink";
 import { InvoiceWhatsAppDialog } from "./WhatsAppReminder";
 import ActionMenu from "./ActionMenu";
 import ConfirmDialog from "./ConfirmDialog";
-import AutoReminders from "./AutoReminders";
+import { AutoReminderStatus } from "./AutoReminders";
 export default function PaymentReminders({
   user,
   reminders,
   refresh,
   canEmail,
+  openSettings,
   initialTab,
 }) {
   const openStudent = useContext(StudentWorkspaceContext);
@@ -79,11 +80,7 @@ export default function PaymentReminders({
           <h2>
             <Bell size={18} aria-hidden="true" /> {t("Njoftimet e pagesave")}
           </h2>
-          <p>
-            {t(
-              "Faturat e papaguara ose pjesërisht të paguara, sipas afatit të pagesës.",
-            )}
-          </p>
+          <AutoReminderStatus openSettings={canEmail && openSettings} />
         </div>
         {canEmail && (
           <button className="secondary" onClick={() => setConfirming(true)}>
@@ -92,7 +89,6 @@ export default function PaymentReminders({
           </button>
         )}
       </div>
-      <AutoReminders canEdit={canEmail} onSent={refresh} />
       {emailResult && (
         <div className="success" role="status">
           {emailResult}

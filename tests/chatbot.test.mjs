@@ -67,17 +67,26 @@ test("monthly payments use exact decimal totals, date boundaries and exclude rev
   let query;
   const controller = new ChatbotController({
     payment: {
-      aggregate: async (args) => {
+      groupBy: async (args) => {
         query = args;
-        return {
-          _sum: { amount: new Prisma.Decimal("123.40") },
-          _count: { _all: 3 },
-        };
+        return [
+          {
+            method: "CASH",
+            _sum: { amount: new Prisma.Decimal("100.10") },
+            _count: { _all: 2 },
+          },
+          {
+            method: "BANK",
+            _sum: { amount: new Prisma.Decimal("23.30") },
+            _count: { _all: 1 },
+          },
+        ];
       },
     },
   });
   const result = await controller.chat(dto, req);
   assert.match(result.reply, /123\.40 € nga 3 pagesa/);
+  assert.match(result.reply, /100\.10 € para të gatshme, 23\.30 € bankë/);
   assert.deepEqual(query.where, {
     paidAt: { gte: new Date("2026-02-01"), lte: new Date("2026-02-28") },
     reversedAt: null,
@@ -186,6 +195,11 @@ test("provider failures and malformed plans expose no credentials and never trig
     { action: "delete_student" },
     { action: "payments_summary", period: "2026-99" },
     { action: "search_students", search: {} },
+    { action: "debts", minAmount: "100; DROP" },
+    { action: "payments_summary", from: "2026-12-24", to: "2026-12-01" },
+    { action: "payments_summary", method: "CARD" },
+    { action: "prepare_payment", search: "Ardi", amount: -40 },
+    { action: "constructor" },
   ]) {
     globalThis.fetch = async () => ({
       ok: true,

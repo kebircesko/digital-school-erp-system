@@ -17,17 +17,33 @@ import {
   moneyInput,
 } from "../services/money.mjs";
 
+// Shuma e dhënë mbulon muajt me radhë, nga më i vjetri.
+function spread(rows, total) {
+  const result = {};
+  let rest = total;
+  for (const row of rows) {
+    if (rest <= 0n) break;
+    const balance = cents(row.amount) - cents(row.paidAmount);
+    const part = rest < balance ? rest : balance;
+    result[row.id] = amount(part);
+    rest -= part;
+  }
+  return result;
+}
 export function PaymentEditor({
   close,
   saved,
   initialStudentId = "",
   initialLabel = "",
+  initialAmount = null,
+  initialMethod = null,
+  initialDate = null,
 }) {
   const [studentId, setStudentId] = useState(initialStudentId),
     [invoices, setInvoices] = useState([]),
     [allocations, setAllocations] = useState({}),
-    [method, setMethod] = useState("CASH"),
-    [paidAt, setPaidAt] = useState(calendarDay),
+    [method, setMethod] = useState(initialMethod ?? "CASH"),
+    [paidAt, setPaidAt] = useState(initialDate ?? calendarDay),
     [notes, setNotes] = useState(""),
     [key] = useState(crypto.randomUUID()),
     [busy, setBusy] = useState(false),
@@ -56,7 +72,9 @@ export function PaymentEditor({
                 a.number.localeCompare(b.number),
             );
           setInvoices(rows);
-          if (rows.length)
+          if (initialAmount && studentId === initialStudentId)
+            setAllocations(spread(rows, cents(initialAmount)));
+          else if (rows.length)
             setAllocations(
               Object.fromEntries(
                 rows
@@ -76,7 +94,7 @@ export function PaymentEditor({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [studentId]);
+  }, [studentId, initialStudentId, initialAmount]);
   const total = Object.values(allocations).reduce(
     (sum, a) => sum + (cents(a) ?? 0n),
     0n,

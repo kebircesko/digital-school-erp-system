@@ -18,6 +18,7 @@ const flags = {
   "--ui": "UI_TEST",
   "--erp-ui": "ERP_UI_TEST",
   "--admin-tools": "ADMIN_TOOLS_TEST",
+  "--remote": "REMOTE_TEST",
 };
 for (const arg of process.argv.slice(2)) {
   if (!flags[arg]) throw new Error(`Flamur i panjohur: ${arg}`);
@@ -110,6 +111,14 @@ try {
       BACKUP_DIR: join(dir, "backups"),
       HOST: "127.0.0.1",
       CORS_ORIGINS: "http://localhost:5174,http://127.0.0.1:5189,app://erp",
+      // Si në deploy/compose.yaml: prodhim pas një proxy HTTPS.
+      ...(process.env.REMOTE_TEST
+        ? {
+            NODE_ENV: "production",
+            TRUST_PROXY_HOPS: "1",
+            CORS_ORIGINS: "app://erp",
+          }
+        : {}),
     },
   });
   server.stdout.on("data", (b) => (logs += b));
@@ -339,6 +348,10 @@ try {
       passed++;
     }
   }
+  if (process.env.REMOTE_TEST === "1") {
+    const { remoteChecks } = await import("./remote-checks.mjs");
+    passed += await remoteChecks({ request, admin, db, loginPassword });
+  }
   if (process.env.BILLING_TEST === "1") {
     const { billingChecks } = await import("./billing-checks.mjs");
     passed += await billingChecks({
@@ -350,6 +363,10 @@ try {
       base,
       loginPassword,
     });
+  }
+  if (process.env.BILLING_TEST === "1" || process.env.REMOTE_TEST === "1") {
+    const { chatbotChecks } = await import("./chatbot-checks.mjs");
+    passed += await chatbotChecks({ db });
   }
   const summary = `${passed} integration checks passed against real PostgreSQL.\n`;
   console.log(summary);
