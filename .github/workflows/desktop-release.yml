@@ -27,6 +27,12 @@ jobs:
             target: win
           - os: ubuntu-latest
             target: linux
+          - os: macos-latest
+            target: mac
+            name: mac-arm64
+          - os: macos-15-intel
+            target: mac
+            name: mac-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +41,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run db:generate
       - name: Verify release version
         shell: bash
         env:
@@ -47,7 +54,10 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL || 'http://127.0.0.1:3000/api' }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      - name: Verify the packaged server
+        run: node scripts/desktop-server-smoke.mjs
       - name: Verify update manifest
+        if: matrix.target != 'mac'
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
@@ -60,12 +70,13 @@ jobs:
           node -e 'const fs=require("fs"),path=require("path"),yaml=require("js-yaml"); const root="apps/desktop/release"; const manifest=yaml.load(fs.readFileSync(path.join(root,process.env.TARGET === "win" ? "latest.yml" : "latest-linux.yml"),"utf8")); if(manifest.version !== require("./apps/desktop/package.json").version) throw new Error("Invalid manifest version"); for(const file of manifest.files) fs.statSync(path.join(root,decodeURIComponent(file.url)));'
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop-${{ matrix.target }}
+          name: desktop-${{ matrix.name || matrix.target }}
           if-no-files-found: error
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.exe.blockmap
             apps/desktop/release/*.AppImage
+            apps/desktop/release/*.dmg
             apps/desktop/release/latest.yml
             apps/desktop/release/latest-linux.yml
 
@@ -80,7 +91,7 @@ jobs:
           pattern: desktop-*
           merge-multiple: true
           path: release
-      - name: Create draft with both platforms
+      - name: Create draft with all platforms
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -90,6 +101,6 @@ jobs:
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = "true" || { echo "A published release cannot be replaced"; exit 1; }
           else
-            gh release create "$RELEASE_TAG" --target "$RELEASE_COMMIT" --draft --title "Desktop $RELEASE_TAG" --notes "Windows: NSIS installer. Linux: AppImage."
+            gh release create "$RELEASE_TAG" --target "$RELEASE_COMMIT" --draft --title "Desktop $RELEASE_TAG" --notes "Windows: NSIS installer. Linux: AppImage. macOS: DMG (arm64 = Apple Silicon, x64 = Intel)."
           fi
           gh release upload "$RELEASE_TAG" release/* --clobber

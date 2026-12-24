@@ -3,6 +3,7 @@ import LanguageSelector from "../components/LanguageSelector";
 import { useState } from "react";
 import { ArrowUpRight, GraduationCap, ShieldCheck } from "lucide-react";
 import { api, setToken, getApiUrl, setApiUrl } from "../services/api";
+import InstallApp from "../components/InstallApp";
 import Brand from "../components/Brand";
 export default function Login({ onLogin, message }) {
   const [email, setEmail] = useState(""),
@@ -122,7 +123,20 @@ export default function Login({ onLogin, message }) {
               <ArrowUpRight size={18} />
             </button>
           </form>
-          <details className="server-settings">
+          <InstallApp />
+          {window.desktop?.apiUrl && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => window.desktop.openSetup()}
+            >
+              {t("Lidhja me serverin")}
+            </button>
+          )}
+          <details
+            className="server-settings"
+            hidden={Boolean(window.desktop?.apiUrl)}
+          >
             <summary>{t("Konfigurimi i serverit")}</summary>
             <form
               onSubmit={(event) => {

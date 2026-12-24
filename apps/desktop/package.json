@@ -1,14 +1,15 @@
 {
   "name": "@erp/desktop",
-  "version": "0.1.8",
+  "version": "0.2.0",
   "private": true,
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "desktop": "node electron/launch.cjs",
-    "package:linux": "npm run build && electron-builder --linux AppImage --x64 --publish never",
-    "package:win": "npm run build && electron-builder --win nsis --x64 --publish never"
+    "package:linux": "npm run build && node ../../scripts/build-server-bundle.mjs && electron-builder --linux AppImage --x64 --publish never",
+    "package:win": "npm run build && node ../../scripts/build-server-bundle.mjs && electron-builder --win nsis --x64 --publish never",
+    "package:mac": "npm run build && node ../../scripts/build-server-bundle.mjs && electron-builder --mac dmg --publish never"
   },
   "dependencies": {
     "@erp/shared": "0.1.0",
@@ -55,6 +56,29 @@
       "owner": "kebircesko",
       "repo": "digital-school-erp-system",
       "releaseType": "draft"
+    },
+    "extraResources": [
+      {
+        "from": "server-bundle",
+        "to": "server",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "server-bundle/node_modules",
+        "to": "server/node_modules",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "mac": {
+      "icon": "assets/icon.png",
+      "category": "public.app-category.education",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
     }
   },
   "description": "ERP për menaxhimin e Shkollës Digjitale Prizren",

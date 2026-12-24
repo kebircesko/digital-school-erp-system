@@ -8,7 +8,13 @@ const {
   ipcMain,
   dialog,
   shell,
+  Menu,
+  Notification,
+  Tray,
+  nativeImage,
+  powerSaveBlocker,
 } = require("electron");
+const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 protocol.registerSchemesAsPrivileged([
@@ -22,6 +28,20 @@ protocol.registerSchemesAsPrivileged([
     },
   },
 ]);
+// Programi i instaluar pyet herën e parë: kompjuter kryesor apo i lidhur me të.
+const managed = app.isPackaged || process.env.ERP_DESKTOP_SETUP === "1";
+const hiddenStart = process.argv.includes("--hidden");
+const bundle = app.isPackaged
+  ? path.join(process.resourcesPath, "server")
+  : path.join(__dirname, "../server-bundle");
+let config, server, tray, mainWindow, setupWindow;
+let waiting = false,
+  quitting = false,
+  stopped = false;
+const isServer = () => managed && config.get().mode === "server";
+const apiUrl = () =>
+  !managed ? "" : isServer() ? server.apiUrl : (config.get().apiUrl ?? "");
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440,
@@ -36,7 +56,12 @@ function createWindow() {
       contextIsolation: true,
       sandbox: true,
       preload: path.join(__dirname, "preload.cjs"),
+      additionalArguments: [`--erp-api-url=${apiUrl()}`],
     },
+  });
+  mainWindow = win;
+  win.on("closed", () => {
+    if (mainWindow === win) mainWindow = null;
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     try {
@@ -64,8 +89,144 @@ function createWindow() {
     win.loadURL("http://localhost:5174");
   else win.loadURL("app://erp/index.html");
 }
+function openSetup() {
+  if (setupWindow) return focus(setupWindow);
+  const win = new BrowserWindow({
+    width: 760,
+    height: 780,
+    minWidth: 520,
+    minHeight: 560,
+    title: "Shkolla Digjitale ERP",
+    icon: path.join(__dirname, "../assets/icon.png"),
+    backgroundColor: "#f5f6fb",
+    autoHideMenuBar: true,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      preload: path.join(__dirname, "setup/preload.cjs"),
+    },
+  });
+  setupWindow = win;
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (event) => event.preventDefault());
+  win.on("closed", () => {
+    if (setupWindow === win) setupWindow = null;
+  });
+  win.loadFile(path.join(__dirname, "setup/index.html"));
+}
+function focus(win) {
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+function open() {
+  if (mainWindow) return focus(mainWindow);
+  if (managed && !config.get().mode) return openSetup();
+  if (isServer() && server.state().status !== "running") {
+    // Derisa niset serveri shfaqet gjendja; faqja hapet vetë kur të jetë gati.
+    waiting = true;
+    return openSetup();
+  }
+  createWindow();
+}
+function finishSetup() {
+  waiting = false;
+  runInBackground();
+  // Dritarja e vjetër e mban adresën e mëparshme.
+  mainWindow?.destroy();
+  createWindow();
+  setupWindow?.close();
+}
+function runInBackground() {
+  if (!isServer() || tray) return;
+  powerSaveBlocker.start("prevent-app-suspension");
+  tray = new Tray(
+    nativeImage
+      .createFromPath(path.join(__dirname, "../assets/icon.png"))
+      .resize({ width: 18, height: 18 }),
+  );
+  tray.setToolTip("Shkolla Digjitale ERP");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Hap programin", click: open },
+      { label: "Cilësimet e serverit", click: openSetup },
+      { type: "separator" },
+      { label: "Mbyll programin dhe serverin", click: confirmQuit },
+    ]),
+  );
+  tray.on("click", open);
+}
+async function confirmQuit() {
+  const { response } = await dialog.showMessageBox({
+    type: "warning",
+    message: "Të mbyllet serveri i shkollës?",
+    detail:
+      "Kompjuterët dhe telefonat tjerë nuk do të mund të punojnë derisa ta hapni përsëri.",
+    buttons: ["Anulo", "Mbylle"],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  if (response === 1) app.quit();
+}
+function serverChanged(state) {
+  if (setupWindow && !setupWindow.isDestroyed())
+    setupWindow.webContents.send("server-state", state);
+  if (waiting && state.status === "running") finishSetup();
+}
+
+if (managed && !app.requestSingleInstanceLock()) app.exit(0);
+app.on("second-instance", () => app.whenReady().then(open));
+app.on("before-quit", (event) => {
+  quitting = true;
+  if (!server || stopped) return;
+  // PostgreSQL-i duhet të mbyllet pastër para se të dalë programi.
+  event.preventDefault();
+  server
+    .stop()
+    .catch(() => {})
+    .finally(() => {
+      stopped = true;
+      app.quit();
+    });
+});
 app.whenReady().then(() => {
-  require("./updater.cjs").setupUpdater({ app, ipcMain, BrowserWindow });
+  if (managed) {
+    const directory = app.getPath("userData");
+    config = require("./config.cjs").createConfig(directory);
+    server = require("./server.cjs").createServer({
+      bundle,
+      dist: path.resolve(__dirname, "../dist"),
+      directory,
+      config,
+      version: app.getVersion(),
+      changed: serverChanged,
+    });
+    require("./setup-ipc.cjs").registerSetup({
+      ipcMain,
+      dialog,
+      shell,
+      BrowserWindow,
+      config,
+      server,
+      serverAvailable: () => fs.existsSync(path.join(bundle, "apps/api")),
+      autostart: require("./autostart.cjs").createAutostart(app),
+      finish: finishSetup,
+    });
+  }
+  ipcMain.handle("open-setup", (event) => {
+    if (managed && event.senderFrame?.url.startsWith("app://erp/")) openSetup();
+  });
+  require("./updater.cjs").setupUpdater({
+    app,
+    ipcMain,
+    BrowserWindow,
+    beforeInstall: async () => {
+      if (!server) return;
+      await server.stop();
+      stopped = true;
+    },
+  });
   ipcMain.handle("save-file", async (event, data, name, language) => {
     const t = (source) => translate(source, [], language);
     const origin = event.senderFrame?.url;
@@ -165,11 +326,26 @@ app.whenReady().then(() => {
       },
     });
   });
-  createWindow();
+  if (isServer()) {
+    runInBackground();
+    server.start().catch(() => openSetup());
+  }
+  if (!hiddenStart || !isServer()) open();
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (BrowserWindow.getAllWindows().length === 0) open();
   });
 });
+let announced = false;
 app.on("window-all-closed", () => {
+  if (isServer() && !quitting) {
+    waiting = false;
+    if (!announced && Notification.isSupported())
+      new Notification({
+        title: "Shkolla Digjitale ERP",
+        body: "Serveri vazhdon të punojë në prapavijë.",
+      }).show();
+    announced = true;
+    return;
+  }
   if (process.platform !== "darwin") app.quit();
 });

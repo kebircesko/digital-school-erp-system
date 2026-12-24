@@ -61,6 +61,7 @@ export default function StudentHistory({
   close,
   student,
   edit,
+  editNote,
   enroll,
   createInvoice,
   canManageTasks = false,
@@ -228,6 +229,21 @@ export default function StudentHistory({
                     </dd>
                   ))}
                   {!current.length && <dd>{t("Pa grup")}</dd>}
+                </div>
+              )}
+              {editNote && (
+                <div className="profile-note">
+                  <dt>{t("Shënim")}</dt>
+                  <dd>
+                    {student.notes && <span>{student.notes}</span>}
+                    <button
+                      type="button"
+                      className="student-link"
+                      onClick={editNote}
+                    >
+                      {student.notes ? t("Ndrysho shënimin") : t("Shto shënim")}
+                    </button>
+                  </dd>
                 </div>
               )}
             </dl>

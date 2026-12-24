@@ -170,3 +170,40 @@ test("preview token changes with existing revisions, member changes and mappings
   );
   assert.equal(cross.valid, false);
 });
+test("a PDF is read the same without Poppler installed", async (t) => {
+  const { default: PDFDocument } = await import("pdfkit");
+  const doc = new PDFDocument({
+    size: "A4",
+    layout: "landscape",
+    margin: 0,
+    info: { Title: "Class Report - September26 - Test group" },
+  });
+  const chunks = [];
+  doc.on("data", (chunk) => chunks.push(chunk));
+  const done = new Promise((resolve) => doc.on("end", resolve));
+  const put = (text, x, y) => doc.text(text, x, y, { lineBreak: false });
+  doc.fontSize(8);
+  put("Period: October 2026", 20, 20);
+  put("LESSONS 3 total", 20, 60);
+  doc.addPage();
+  put("STUDENT", 20, 20);
+  for (let d = 1; d <= 31; d++)
+    put(String(d).padStart(2, "0"), 150 + (d - 1) * 20, 20);
+  const marks = { 2: "P", 9: "A", 16: "P" };
+  put("Ana Test", 20, 55);
+  for (let d = 1; d <= 31; d++) put(marks[d] ?? "-", 152 + (d - 1) * 20, 55);
+  doc.end();
+  await done;
+  const content = Buffer.concat(chunks).toString("base64");
+  const path = process.env.PATH;
+  const poppler = await report.parseClassReport(content);
+  t.after(() => (process.env.PATH = path));
+  process.env.PATH = "";
+  const parsed = await report.parseClassReport(content);
+  assert.equal(parsed.report.period, "2026-10");
+  assert.equal(parsed.rows.length, 1);
+  assert.equal(parsed.rows[0].reportName, "AnaTest");
+  assert.equal(parsed.rows[0].sourceCounts.present, 2);
+  assert.equal(parsed.rows[0].absences, 1);
+  assert.deepEqual(parsed, poppler);
+});

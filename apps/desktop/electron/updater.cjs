@@ -16,6 +16,7 @@ function setupUpdater({
   ipcMain,
   BrowserWindow,
   updater,
+  beforeInstall = async () => {},
   platform = process.platform,
   appImage = process.env.APPIMAGE,
   configured = existsSync(
@@ -74,8 +75,9 @@ function setupUpdater({
     "desktop-update-install": () => {
       if (state.status !== "downloaded") return state;
       update({ status: "installing" });
-      setImmediate(() => {
+      setImmediate(async () => {
         try {
+          await beforeInstall();
           autoUpdater.quitAndInstall(false, true);
         } catch {
           fail();

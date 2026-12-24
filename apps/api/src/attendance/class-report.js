@@ -212,6 +212,51 @@ function parseClassReportXml(xml) {
   };
 }
 
+const escapeXml = (value) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Pa Poppler (Windows, macOS) fjalët dhe koordinatat lexohen me pdf.js.
+async function readWithPdfjs(buffer) {
+  const { getDocument, VerbosityLevel } =
+    await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = getDocument({
+    data: new Uint8Array(buffer),
+    isEvalSupported: false,
+    useSystemFonts: false,
+    verbosity: VerbosityLevel.ERRORS,
+  });
+  try {
+    const document = await task.promise;
+    if (document.numPages > 40)
+      fail("PDF-ja duhet të ketë tekst të lexueshëm dhe deri në 40 faqe.");
+    const { info } = await document.getMetadata();
+    let xml = `<doc><title>${escapeXml(info.Title ?? "")}</title>`;
+    for (let number = 1; number <= document.numPages; number++) {
+      const page = await document.getPage(number);
+      const { height } = page.getViewport({ scale: 1 });
+      const { items, styles } = await page.getTextContent();
+      xml += "<page>";
+      for (const item of items) {
+        if (!item.str.trim()) continue;
+        const size = Math.hypot(item.transform[2], item.transform[3]);
+        const { ascent, descent } = styles[item.fontName] ?? {};
+        const baseline = height - item.transform[5];
+        const top = baseline - (ascent || 0.9) * size;
+        const bottom = baseline - (descent || -0.2) * size;
+        // pdf.js e kthen rreshtin bashkë; gjerësia e fjalëve ndahet sipas shkronjave.
+        const letter = item.width / item.str.length;
+        for (const word of item.str.matchAll(/\S+/g)) {
+          const left = item.transform[4] + word.index * letter;
+          xml += `<word xMin="${left}" yMin="${top}" xMax="${left + word[0].length * letter}" yMax="${bottom}">${escapeXml(word[0])}</word>`;
+        }
+      }
+      xml += "</page>";
+    }
+    return `${xml}</doc>`;
+  } finally {
+    await task.destroy();
+  }
+}
+
 async function parseClassReport(content) {
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(content) || content.length > 2800000)
     fail("Ngarkoni një PDF deri në 2 MB.");
@@ -228,15 +273,14 @@ async function parseClassReport(content) {
     const { stdout } = await run("pdftotext", ["-bbox-layout", path, "-"], {
       timeout: 15000,
       maxBuffer: 20 * 1024 * 1024,
+    }).catch(async (error) => {
+      if (error.code !== "ENOENT") throw error;
+      return { stdout: await readWithPdfjs(buffer) };
     });
     return parseClassReportXml(stdout);
   } catch (error) {
     if (error instanceof BadRequestException) throw error;
-    fail(
-      error.code === "ENOENT"
-        ? "Serveri kërkon poppler-utils për importin PDF."
-        : "PDF-ja nuk u lexua. Eksportoni raportin origjinal nga DSOS.",
-    );
+    fail("PDF-ja nuk u lexua. Eksportoni raportin origjinal nga DSOS.");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

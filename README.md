@@ -25,7 +25,7 @@ Udhëzues për administratorët dhe financat:
 Kërkon Node.js 22.12+ dhe npm 10+. Për Linux duhet një sesion grafik për
 Electron.
 
-Importi i raporteve PDF të DSOS kërkon `pdftotext` nga Poppler në serverin e
+Importi i raporteve PDF të DSOS përdor `pdftotext` nga Poppler në serverin e
 API-së (`sudo apt install poppler-utils` në Debian/Ubuntu). Imazhi Docker i
 përfshin këto mjete. Desktop-i Windows përdor importin përmes serverit.
 
@@ -363,32 +363,35 @@ Për server pa Docker përdorni `apps/api/.env.production.example`, shërbim
 systemd/process manager, PostgreSQL privat dhe reverse proxy HTTPS. Backup-et
 dhe çelësi ruhen në server, jo në desktop.
 
-## Paketimi Windows/Linux
-
-Vendosni adresën reale të serverit para ndërtimit në
-`apps/desktop/.env.production`:
-
-```env
-VITE_API_URL=https://DOMAIN/api
-```
+## Paketimi Windows/Linux/macOS
 
 ```bash
-npm run build
 npm run package:linux
 npm run package:win
+npm run package:mac
+npm run test:desktop-server
 ```
 
-Artefaktet dalin në `apps/desktop/release/`. Paketa Linux hapet me double-click
-në AppImage. Nëse sistemi nuk ka FUSE, niseni me
-`./"Shkolla Digjitale ERP-0.1.5.AppImage" --appimage-extract-and-run`.
-Instaluesi Windows është skedari `Shkolla Digjitale ERP Setup 0.1.5.exe`. Këto
-paketa përmbajnë klientin desktop; shërbimet API/PostgreSQL nisen veçmas.
-Windows NSIS mund të ndërtohet në Windows ose Linux me Wine. Në login →
-Konfigurimi i serverit mund të ndryshohet adresa pa rindërtim. Adresa ruhet
-lokalisht pa kredenciale. HTTPS kërkohet për server në internet; HTTP lejohet
-vetëm për loopback në të njëjtin kompjuter. Artefaktet e ndërtuara këtu përdorin
-API lokale si adresë fillestare. Për disa kompjuterë vendosni të njëjtën adresë
-HTTPS në secilin klient. Nënshkrimi i instaluesve kërkon certifikatat tuaja.
+Secila paketë ndërtohet në vetë sistemin e vet, sepse e përmban serverin e plotë
+(API, PostgreSQL, cloudflared). Workflow-i `Desktop release` i ndërton të gjitha
+dhe krijon një release draft. Artefaktet dalin në `apps/desktop/release/`. Nëse
+Linux-i nuk ka FUSE, niseni AppImage-in me `--appimage-extract-and-run`.
+
+Hapja e parë pyet për rolin e kompjuterit:
+
+- **Kompjuteri kryesor** krijon databazën dhe administratorin, niset vetë me
+  kompjuterin dhe punon në prapavijë (ikona pranë orës). Të dhënat, kopjet
+  rezervë dhe `serveri.log` janë te dosja e të dhënave të programit
+  (`%APPDATA%\@erp\desktop`, `~/.config/@erp/desktop` ose
+  `~/Library/Application Support/@erp/desktop`); çinstalimi nuk i fshin. Portat
+  47800-47802 dëgjojnë vetëm në vetë kompjuterin.
+- **Kompjuter tjetër** kërkon adresën HTTPS të serverit.
+
+Qasja nga kompjuterë të tjerë dhe nga telefoni bëhet me tunel Cloudflare: te
+Cloudflare Zero Trust krijoni një tunel me adresën publike drejt
+`http://localhost:47800`, pastaj vendosni adresën dhe token-in te **Cilësimet e
+serverit**. Instaluesit pa certifikatë nënshkrimi shfaqin paralajmërim në
+Windows dhe macOS.
 
 Përditësimi i serverit: backup, aplikimi i migrimeve, rinisja e API-së.
 Desktop-i shpërndahet veçmas; nuk përmban kredenciale PostgreSQL. Mos vendosni

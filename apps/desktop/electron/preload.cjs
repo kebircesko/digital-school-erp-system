@@ -1,5 +1,10 @@
 const { contextBridge, ipcRenderer } = require("electron");
+const apiArgument = process.argv.find((value) =>
+  value.startsWith("--erp-api-url="),
+);
 contextBridge.exposeInMainWorld("desktop", {
+  apiUrl: apiArgument?.slice("--erp-api-url=".length) || null,
+  openSetup: () => ipcRenderer.invoke("open-setup"),
   updateStatus: () => ipcRenderer.invoke("desktop-update-status"),
   checkForUpdates: () => ipcRenderer.invoke("desktop-update-check"),
   installUpdate: () => ipcRenderer.invoke("desktop-update-install"),

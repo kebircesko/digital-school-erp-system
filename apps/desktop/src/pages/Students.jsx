@@ -26,6 +26,7 @@ import ActionMenu from "../components/ActionMenu";
 import Badge from "../components/Badge";
 import SortableHeader from "../components/SortableHeader";
 import Lookup from "../components/Lookup";
+import StudentNoteDialog from "../components/StudentNoteDialog";
 import EndEnrollmentDialog from "../components/EndEnrollmentDialog";
 import { useShortcut } from "../hooks/useShortcut";
 export default function StudentsPage({
@@ -54,6 +55,7 @@ export default function StudentsPage({
     [editing, setEditing] = useState(initialCreate ? "new" : null),
     [enrolling, setEnrolling] = useState(null),
     [ending, setEnding] = useState(null),
+    [noting, setNoting] = useState(null),
     [history, setHistory] = useState(null),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -247,6 +249,7 @@ export default function StudentsPage({
               <Lookup
                 endpoint="/courses"
                 label={t("Sipas kursit")}
+                alwaysSearch
                 value={courseId}
                 onChange={(id) => {
                   setCourseId(id);
@@ -258,6 +261,7 @@ export default function StudentsPage({
                 key={courseId}
                 endpoint={`/groups${courseId ? `?courseId=${courseId}` : ""}`}
                 label={t("Sipas grupit")}
+                alwaysSearch
                 value={groupId}
                 onChange={(id) => {
                   setGroupId(id);
@@ -311,6 +315,7 @@ export default function StudentsPage({
                     onSort={sortColumn}
                   />
                 ))}
+                {canWrite && <th>{t("Shënim")}</th>}
                 <th>{t("Veprime")}</th>
               </tr>
             </thead>
@@ -364,6 +369,19 @@ export default function StudentsPage({
                   <td>
                     <Badge status={s.status} />
                   </td>
+                  {canWrite && (
+                    <td className="student-note">
+                      <button
+                        title={s.notes || undefined}
+                        aria-label={t("Shënim për {0}", [
+                          `${s.firstName} ${s.lastName}`,
+                        ])}
+                        onClick={() => setNoting(s)}
+                      >
+                        {s.notes || t("Shto shënim")}
+                      </button>
+                    </td>
+                  )}
                   <td>
                     <div className="row-actions">
                       <StudentLink id={s.id}>
@@ -483,6 +501,17 @@ export default function StudentsPage({
             setEnrolling(null);
             setNotice(t("Të dhënat u ruajtën me sukses."));
             window.dispatchEvent(new Event("student-updated"));
+          }}
+        />
+      )}
+      {noting && (
+        <StudentNoteDialog
+          student={noting}
+          close={() => setNoting(null)}
+          saved={() => {
+            setNoting(null);
+            setNotice(t("Shënimi u ruajt."));
+            setRevision((v) => v + 1);
           }}
         />
       )}

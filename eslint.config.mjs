@@ -9,6 +9,7 @@ export default [
       "**/node_modules/**",
       "**/dist/**",
       "**/release/**",
+      "apps/desktop/server-bundle/**",
       "output/**",
       "outputs/**",
       ".local/**",
@@ -31,6 +32,15 @@ export default [
       "packages/shared/src/index.js",
     ],
     languageOptions: { sourceType: "commonjs" },
+  },
+  {
+    files: [
+      "apps/desktop/electron/setup/setup.js",
+      "apps/desktop/public/sw.js",
+    ],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.serviceworker },
+    },
   },
   {
     files: ["apps/desktop/src/**/*.{js,jsx,mjs}"],

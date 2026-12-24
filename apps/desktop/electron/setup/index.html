@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="sq">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'"
+    />
+    <title>Shkolla Digjitale ERP</title>
+    <link rel="stylesheet" href="setup.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../../assets/icon.png" alt="" width="36" height="36" />
+      <strong>Shkolla Digjitale ERP</strong>
+    </header>
+    <main>
+      <section data-page="choose">
+        <h1>Si do të përdoret ky kompjuter?</h1>
+        <button class="choice" data-go="server">
+          <strong>Kompjuteri kryesor</strong>
+          <span>
+            Këtu ruhen të dhënat e shkollës. Zgjidheni vetëm në një kompjuter.
+            Të tjerët punojnë derisa ky është i ndezur.
+          </span>
+        </button>
+        <button class="choice" data-go="client">
+          <strong>Kompjuter tjetër</strong>
+          <span>
+            Lidhet me kompjuterin kryesor ose me serverin e shkollës përmes një
+            adrese.
+          </span>
+        </button>
+        <button class="choice" data-go="restore">
+          <strong>Rikthe nga një kopje rezervë</strong>
+          <span>
+            Bëje këtë kompjuterin kryesor, me të dhënat nga një file .erpbackup.
+          </span>
+        </button>
+      </section>
+
+      <section data-page="server" hidden>
+        <h1>Llogaria e administratorit</h1>
+        <p>Me këtë llogari kyçeni herën e parë. Punonjësit i shtoni më vonë.</p>
+        <form id="server-form">
+          <label
+            >Emri dhe mbiemri<input
+              name="name"
+              required
+              maxlength="100"
+              autocomplete="off"
+          /></label>
+          <label
+            >Emaili<input
+              name="email"
+              type="email"
+              required
+              maxlength="200"
+              autocomplete="off"
+          /></label>
+          <label
+            >Fjalëkalimi (të paktën 12 karaktere)<input
+              name="password"
+              type="password"
+              required
+              minlength="12"
+              maxlength="200"
+              autocomplete="new-password"
+          /></label>
+          <label
+            >Përsërit fjalëkalimin<input
+              name="repeat"
+              type="password"
+              required
+              minlength="12"
+              maxlength="200"
+              autocomplete="new-password"
+          /></label>
+          <div class="actions">
+            <button type="button" data-go="choose">Kthehu</button>
+            <button class="primary">Vendose sistemin</button>
+          </div>
+        </form>
+      </section>
+
+      <section data-page="client" hidden>
+        <h1>Lidhu me shkollën</h1>
+        <p>Adresën e jep administratori, p.sh. https://erp.shkolla.com</p>
+        <form id="client-form">
+          <label
+            >Adresa<input
+              name="address"
+              type="url"
+              required
+              placeholder="https://"
+              autocomplete="off"
+          /></label>
+          <div class="actions">
+            <button type="button" data-go="choose">Kthehu</button>
+            <button class="primary">Kontrollo dhe ruaj</button>
+          </div>
+        </form>
+      </section>
+
+      <section data-page="restore" hidden>
+        <h1>Rikthe të dhënat</h1>
+        <p>
+          Duhen file-i i kopjes rezervë dhe çelësi me të cilin është krijuar.
+        </p>
+        <form id="restore-form">
+          <div class="row">
+            <button type="button" id="choose-backup">Zgjidh file-in</button>
+            <span id="backup-name">Asnjë file</span>
+          </div>
+          <label
+            >Çelësi i kopjeve rezervë (64 shenja)<input
+              name="key"
+              required
+              pattern="\s*[0-9a-fA-F]{64}\s*"
+              autocomplete="off"
+              spellcheck="false"
+          /></label>
+          <div class="actions">
+            <button type="button" data-go="choose">Kthehu</button>
+            <button class="primary">Rikthe</button>
+          </div>
+        </form>
+      </section>
+
+      <section data-page="key" hidden>
+        <h1>Ruaje çelësin e kopjeve rezervë</h1>
+        <p>
+          Nëse prishet ky kompjuter, të dhënat kthehen vetëm me këtë çelës.
+          Ruajeni në USB ose në një vend tjetër, jo vetëm këtu.
+        </p>
+        <code class="backup-key"></code>
+        <div class="actions">
+          <button type="button" id="save-key">Ruaje në file</button>
+          <button type="button" class="primary" id="finish">
+            E ruajta, hape programin
+          </button>
+        </div>
+      </section>
+
+      <section data-page="settings" hidden>
+        <h1>Cilësimet e serverit</h1>
+        <p id="server-status" role="status"></p>
+        <form id="settings-form">
+          <label class="check"
+            ><input name="autostart" type="checkbox" /> Nise vetë kur ndizet
+            kompjuteri</label
+          >
+          <h2>Qasja nga jashtë</h2>
+          <p>
+            Kërkon një tunel në llogarinë tuaj Cloudflare, me shërbimin
+            <code id="web-address"></code>.
+          </p>
+          <label
+            >Adresa publike<input
+              name="publicHost"
+              placeholder="erp.shkolla.com"
+              autocomplete="off"
+              spellcheck="false"
+          /></label>
+          <label
+            >Token-i i tunelit<input
+              name="tunnelToken"
+              type="password"
+              autocomplete="off"
+          /></label>
+          <h2>Kopjet rezervë</h2>
+          <p>
+            Krijohen vetë çdo ditë. Zgjidhni edhe një vend të dytë, p.sh. USB
+            ose Google Drive.
+          </p>
+          <div class="row">
+            <button type="button" id="choose-folder">
+              Zgjidh vendin e dytë
+            </button>
+            <span id="folder-name"></span>
+            <button type="button" id="clear-folder" hidden>Hiqe</button>
+          </div>
+          <div class="row">
+            <button type="button" id="open-backups">Hap kopjet rezervë</button>
+            <button type="button" id="save-key-again">
+              Ruaje çelësin në file
+            </button>
+          </div>
+          <details>
+            <summary>Email-et dhe Asistenti AI</summary>
+            <div id="options"></div>
+          </details>
+          <div class="actions">
+            <button type="button" id="restart">Rinise serverin</button>
+            <button class="primary">Ruaj</button>
+          </div>
+        </form>
+      </section>
+      <p id="message" role="alert" hidden></p>
+    </main>
+    <script src="setup.js"></script>
+  </body>
+</html>

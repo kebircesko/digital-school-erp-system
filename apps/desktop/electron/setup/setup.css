@@ -1,0 +1,153 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  font:
+    15px/1.5 system-ui,
+    "Segoe UI",
+    sans-serif;
+  color: #1c1c3a;
+  background: #f5f6fb;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 28px;
+  background: #00004e;
+  color: #fff;
+}
+main {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 28px;
+}
+h1 {
+  font-size: 24px;
+  line-height: 1.25;
+  margin: 0 0 8px;
+}
+h2 {
+  font-size: 16px;
+  margin: 26px 0 4px;
+}
+p {
+  margin: 0 0 14px;
+  color: #55587a;
+}
+label {
+  display: block;
+  margin: 0 0 14px;
+  font-weight: 600;
+}
+input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid #c9cce0;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+}
+.check {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-top: 18px;
+}
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 9px 16px;
+  border: 1px solid #c9cce0;
+  border-radius: 8px;
+  background: #fff;
+  color: #00004e;
+  cursor: pointer;
+}
+button:hover {
+  border-color: #00004e;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #8f9bff;
+  outline-offset: 1px;
+}
+.primary {
+  background: #00004e;
+  border-color: #00004e;
+  color: #fff;
+}
+.choice {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-top: 14px;
+  padding: 18px 20px;
+  border-radius: 12px;
+}
+.choice strong {
+  display: block;
+  font-size: 17px;
+}
+.choice span {
+  font-weight: 400;
+  color: #55587a;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.row span {
+  overflow-wrap: anywhere;
+  color: #55587a;
+}
+code {
+  overflow-wrap: anywhere;
+}
+.backup-key {
+  display: block;
+  padding: 14px;
+  border: 1px solid #c9cce0;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 15px;
+  user-select: all;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 18px 0 12px;
+}
+#message {
+  margin-top: 18px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: #fdeaea;
+  color: #8c1616;
+}
+#message.info {
+  background: #e9ecff;
+  color: #00004e;
+}

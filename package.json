@@ -18,6 +18,8 @@
     "desktop": "npm run desktop -w @erp/desktop",
     "package:linux": "npm run package:linux -w @erp/desktop",
     "package:win": "npm run package:win -w @erp/desktop",
+    "package:mac": "npm run package:mac -w @erp/desktop",
+    "test:desktop-server": "node scripts/desktop-server-smoke.mjs",
     "test:desktop": "node scripts/test-desktop.mjs",
     "format": "prettier --write .",
     "dev:local": "node scripts/dev-local.mjs",

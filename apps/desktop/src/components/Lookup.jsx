@@ -10,6 +10,7 @@ function ClassicLookup({
   initialLabel = "",
   emptyLabel,
   exclude,
+  alwaysSearch = false,
 }) {
   const [search, setSearch] = useState(""),
     [rows, setRows] = useState([]),
@@ -55,7 +56,7 @@ function ClassicLookup({
   return (
     <label>
       {label}
-      {(searchable || search) && (
+      {(alwaysSearch || searchable || search) && (
         <input
           aria-label={t("Kërko: {0}", [label])}
           placeholder={t("Kërko për ta zgjedhur…")}

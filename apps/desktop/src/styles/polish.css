@@ -215,7 +215,13 @@ tbody tr:last-child td {
   .student-table tbody td:nth-child(5) {
     grid-area: 3 / 1;
   }
-  .student-table tbody td:nth-child(7) {
+  .student-table tbody td.student-note {
+    grid-area: 4 / 1 / auto / -1;
+  }
+  .student-table .student-note button {
+    width: 100%;
+  }
+  .student-table tbody td:last-child {
     grid-area: 3 / 2;
   }
   .payment-reminders tbody td:nth-child(5) {
@@ -1021,6 +1027,61 @@ tbody tr:last-child td {
 .debt-filters .text-button {
   color: var(--text);
 }
+.profile-dialog .profile-note {
+  grid-column: 1 / -1;
+}
+.profile-note dd span {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 400;
+  white-space: pre-wrap;
+}
+/* Nxënësit: gjerësi të caktuara, që tabela të shihet krejt pa lëvizur anash. */
+@media (min-width: 651px) {
+  .student-table table {
+    table-layout: fixed;
+  }
+  .student-table th,
+  .student-table td {
+    padding-inline: 10px;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .student-table th:first-child,
+  .student-table td:first-child {
+    padding-left: 16px;
+  }
+  .student-table .student-groups > div {
+    width: auto;
+  }
+  .student-table th:nth-child(1) {
+    width: 17.5%;
+  }
+  .student-table th:nth-child(2) {
+    width: 10%;
+  }
+  .student-table th:nth-child(3) {
+    width: 11%;
+  }
+  .student-table th:nth-child(4) {
+    width: 12%;
+  }
+  .student-table th:nth-child(5) {
+    width: 13%;
+  }
+  .student-table th:nth-child(6) {
+    width: 8.5%;
+  }
+  .student-table th:nth-child(7) {
+    width: 11%;
+  }
+  .student-table td:nth-child(4) {
+    white-space: nowrap;
+  }
+  .student-table th:last-child {
+    width: 17%;
+  }
+}
 /* Kolona e veprimeve merr vendin që i duhet, pa u prerë. */
 @media (min-width: 651px) {
   .resource-table {
@@ -1347,4 +1408,17 @@ tbody tr:last-child td {
   .profile-group {
     grid-column: span 2;
   }
+}
+
+/* --- Shtimi si aplikacion në telefon --- */
+.install-app {
+  margin-top: 14px;
+}
+.install-app .secondary {
+  width: 100%;
+  justify-content: center;
+}
+.install-app p {
+  margin-top: 10px;
+  color: var(--muted);
 }

@@ -23,6 +23,18 @@ kompjuterët e shkollës duhet të përdorin të njëjtën adresë. Adresa lokal
 `http://127.0.0.1:3000/api` funksionon vetëm kur serveri është aktiv në të
 njëjtin kompjuter.
 
+Programi i instaluar pyet vetë herën e parë: zgjidhni **Kompjuteri kryesor**
+vetëm në një kompjuter dhe **Kompjuter tjetër** në të gjithë të tjerët. Mbyllja
+e dritares nuk e ndal serverin; ai ndalet te ikona pranë orës → **Mbyll
+programin dhe serverin**. Çelësin e kopjeve rezervë ruajeni jashtë këtij
+kompjuteri.
+
+## Në telefon
+
+Hapni adresën e shkollës (`https://…`) në telefon dhe te kyçja shtypni **Shto si
+aplikacion në telefon**. Në iPhone: Safari → **Shpërndaj** → **Shto në ekranin
+bazë**. Duhet internet; të dhënat e shkollës nuk ruhen në telefon.
+
 ## Asistenti AI
 
 Administratori dhe financa mund të pyesin për borxhet, pagesat e marra (ditë,

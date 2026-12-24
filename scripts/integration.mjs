@@ -245,6 +245,14 @@ try {
   ]);
   assert.deepEqual(concurrent.map((r) => r.status).sort(), [200, 409]);
   passed++;
+  const notePath = `/students/${created.id}/notes`;
+  const note = { notes: "  Shënim prove  ", version: 3 };
+  await request(notePath, "PATCH", note, instructor, 403);
+  const noted = await request(notePath, "PATCH", note, finance);
+  assert.equal(noted.notes, "Shënim prove");
+  assert.equal(noted.parentName, student.parentName);
+  await request(notePath, "PATCH", note, admin, 409);
+  passed++;
   await request("/students/" + created.id, "DELETE", undefined, finance, 403);
   await request("/students/not-a-uuid", "GET", undefined, admin, 400);
   await request("/students?page=0", "GET", undefined, admin, 400);
@@ -270,7 +278,7 @@ try {
   );
   assert.equal(
     await db.auditLog.count({ where: { action: "STUDENT_UPDATE" } }),
-    2,
+    3,
   );
   assert.equal(
     await db.auditLog.count({ where: { action: "STUDENT_DELETE" } }),

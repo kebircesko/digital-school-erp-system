@@ -2,6 +2,7 @@ import { t, tm } from "../services/i18n.js";
 import { useState, useEffect } from "react";
 import { StudentWorkspaceContext } from "./StudentLink";
 import StudentHistory from "./StudentHistory";
+import StudentNoteDialog from "./StudentNoteDialog";
 import StudentModal from "./StudentModal";
 import { ResourceEditor } from "./ResourceEditor";
 import { getResources } from "../pages/resources";
@@ -11,6 +12,7 @@ import { InvoiceDialog, NewInvoiceDialog } from "./InvoiceDialog";
 function StudentProfile({ id, user, close }) {
   const [student, setStudent] = useState(null);
   const [editing, setEditing] = useState(false);
+  const [noting, setNoting] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [invoicing, setInvoicing] = useState(false);
   const [createdInvoice, setCreatedInvoice] = useState(null);
@@ -88,6 +90,17 @@ function StudentProfile({ id, user, close }) {
         }}
       />
     );
+  if (noting && student)
+    return (
+      <StudentNoteDialog
+        student={student}
+        close={() => setNoting(false)}
+        saved={(result) => {
+          setNoting(false);
+          setStudent(result);
+        }}
+      />
+    );
   if (!student)
     return (
       <div className="modal-backdrop">
@@ -119,6 +132,7 @@ function StudentProfile({ id, user, close }) {
       student={student}
       close={close}
       enroll={user.role !== "INSTRUCTOR" ? () => setEnrolling(true) : undefined}
+      editNote={user.role !== "INSTRUCTOR" ? () => setNoting(true) : undefined}
       edit={user.role !== "INSTRUCTOR" ? () => setEditing(true) : undefined}
       createInvoice={
         user.role === "ADMIN" ? () => setInvoicing(true) : undefined

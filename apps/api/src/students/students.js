@@ -167,6 +167,33 @@ tslib_1.__decorate(
   "version",
   void 0,
 );
+class StudentNotesDto {
+  notes;
+  version;
+}
+tslib_1.__decorate(
+  [
+    (0, class_transformer_1.Transform)(({ value }) =>
+      typeof value === "string" ? value.trim() : value,
+    ),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(2000),
+    tslib_1.__metadata("design:type", String),
+  ],
+  StudentNotesDto.prototype,
+  "notes",
+  void 0,
+);
+tslib_1.__decorate(
+  [
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    tslib_1.__metadata("design:type", Number),
+  ],
+  StudentNotesDto.prototype,
+  "version",
+  void 0,
+);
 class StudentQuery {
   search;
   status;
@@ -501,11 +528,19 @@ let StudentsController = class StudentsController {
     });
   }
   async update(id, dto, req) {
+    return this.save(id, dto.version, data(dto), req, (tx) =>
+      checkDuplicate(tx, dto, id),
+    );
+  }
+  async updateNotes(id, dto, req) {
+    return this.save(id, dto.version, { notes: dto.notes || null }, req);
+  }
+  async save(id, version, values, req, check) {
     return this.db.$transaction(async (tx) => {
-      await checkDuplicate(tx, dto, id);
+      await check?.(tx);
       const result = await tx.student.updateMany({
-        where: { id, version: dto.version },
-        data: { ...data(dto), version: { increment: 1 } },
+        where: { id, version },
+        data: { ...values, version: { increment: 1 } },
       });
       if (!result.count) {
         if (!(await tx.student.findUnique({ where: { id } })))
@@ -606,6 +641,21 @@ tslib_1.__decorate(
   ],
   StudentsController.prototype,
   "create",
+  null,
+);
+tslib_1.__decorate(
+  [
+    (0, common_1.Patch)(":id/notes"),
+    (0, auth_1.Roles)("ADMIN", "FINANCE"),
+    tslib_1.__param(0, (0, common_1.Param)("id", common_1.ParseUUIDPipe)),
+    tslib_1.__param(1, (0, common_1.Body)()),
+    tslib_1.__param(2, (0, common_1.Req)()),
+    tslib_1.__metadata("design:type", Function),
+    tslib_1.__metadata("design:paramtypes", [String, StudentNotesDto, Object]),
+    tslib_1.__metadata("design:returntype", Promise),
+  ],
+  StudentsController.prototype,
+  "updateNotes",
   null,
 );
 tslib_1.__decorate(

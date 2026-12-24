@@ -1,4 +1,5 @@
 import { t, getLanguage } from "./i18n.js";
+import { isInstalled } from "./install.js";
 let token = null;
 export function normalizeApiUrl(value) {
   let url;
@@ -35,6 +36,8 @@ try {
   const saved = localStorage.getItem("erp-api-url");
   if (saved) base = normalizeApiUrl(saved);
 } catch {}
+// Programi i instaluar e di vetë adresën nga vendosja e parë.
+if (window.desktop?.apiUrl) base = normalizeApiUrl(window.desktop.apiUrl);
 const sessionKey = "erp-session";
 try {
   const saved = JSON.parse(sessionStorage.getItem(sessionKey));
@@ -141,6 +144,16 @@ export async function saveFile(buffer, filename, type = "application/pdf") {
       filename,
       getLanguage(),
     );
+  // Aplikacioni në telefon s'ka dosje shkarkimesh: hapet menyja "Shpërndaj / Ruaj".
+  if (isInstalled() && navigator.maxTouchPoints > 0) {
+    const file = new File([buffer], filename, { type });
+    if (navigator.canShare?.({ files: [file] }))
+      try {
+        return await navigator.share({ files: [file] });
+      } catch (error) {
+        if (error.name === "AbortError") return;
+      }
+  }
   const url = URL.createObjectURL(
     new Blob([buffer], {
       type,
