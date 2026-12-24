@@ -58,7 +58,14 @@ function locate(name, from) {
 await rm(out, { recursive: true, force: true });
 await mkdir(join(out, "bin"), { recursive: true });
 const api = join(root, "apps/api");
-for (const part of ["src", "prisma", "scripts/restore.js", "package.json"])
+// "assets" ka fontet e PDF-ve; pa to fatura nuk printohet.
+for (const part of [
+  "src",
+  "assets",
+  "prisma",
+  "scripts/restore.js",
+  "package.json",
+])
   await cp(join(api, part), join(out, "apps/api", part), { recursive: true });
 
 // Pjesë që serveri nuk i lexon kurrë: motorë për databaza tjera, tipa dhe harta kodi.

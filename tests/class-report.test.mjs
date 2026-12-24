@@ -28,19 +28,13 @@ function fixture() {
   )}${page([{ name: ["No", "Da", "ta"], marks: {} }])}</doc>`;
 }
 function database(students, existing = []) {
-  const group = {
-    id: "group",
-    courseId: "course",
-    name: "Test group",
-    version: 1,
-  };
   const enrollments = students.map((s, i) => ({
     id: `e${i}`,
+    courseId: "course",
     version: 1,
     student: s,
   }));
   return {
-    group: { findUnique: async () => group },
     enrollment: { findMany: async () => enrollments },
     monthlyAttendance: { findMany: async () => existing },
   };
@@ -91,7 +85,7 @@ test("names auto-match uniquely; ambiguous or unmapped names and duplicate mappi
     { id: "c", firstName: "No", lastName: "Data", version: 1 },
   ];
   const db = database(students);
-  const dto = { groupId: "group", content: "fixture" };
+  const dto = { content: "fixture" };
   const valid = await report.previewClassReport(db, parsed, dto);
   assert.equal(valid.valid, true);
   assert.equal(valid.items[0].studentId, "a");
@@ -119,9 +113,6 @@ test("names auto-match uniquely; ambiguous or unmapped names and duplicate mappi
   });
   assert.equal(outside.valid, false);
   await assert.rejects(
-    report.previewClassReport(db, parsed, { content: "fixture" }),
-  );
-  await assert.rejects(
     report.previewClassReport(db, parsed, {
       ...dto,
       matches: [
@@ -131,21 +122,23 @@ test("names auto-match uniquely; ambiguous or unmapped names and duplicate mappi
     }),
   );
 });
-test("preview token changes with existing revisions, member changes and mappings; cross-group overwrite blocked", async () => {
+test("preview token changes with existing revisions, member changes and mappings; cross-class overwrite blocked", async () => {
   const parsed = report.parseClassReportXml(fixture());
   const students = [
     { id: "a", firstName: "Ana", lastName: "Test", version: 1 },
     { id: "b", firstName: "B", lastName: "en", version: 1 },
     { id: "c", firstName: "No", lastName: "Data", version: 1 },
   ];
-  const dto = { groupId: "group", content: "fixture" };
+  const dto = { content: "fixture" };
   const before = await report.previewClassReport(
     database(students),
     parsed,
     dto,
   );
   const after = await report.previewClassReport(
-    database(students, [{ studentId: "a", updatedAt: new Date("2026-10-22") }]),
+    database(students, [
+      { studentId: "a", courseId: "course", updatedAt: new Date("2026-10-22") },
+    ]),
     parsed,
     dto,
   );
@@ -161,8 +154,9 @@ test("preview token changes with existing revisions, member changes and mappings
     database(students, [
       {
         studentId: "a",
+        courseId: "course",
         updatedAt: new Date(),
-        sourceCounts: { groupId: "other" },
+        sourceCounts: { className: "Klasë tjetër" },
       },
     ]),
     parsed,
@@ -206,4 +200,24 @@ test("a PDF is read the same without Poppler installed", async (t) => {
   assert.equal(parsed.rows[0].sourceCounts.present, 2);
   assert.equal(parsed.rows[0].absences, 1);
   assert.deepEqual(parsed, poppler);
+});
+
+test("a lesson listed twice at the same time counts once", () => {
+  const lesson = (y, day) =>
+    ["Oct", `${day},`, "2026", "5:38", "PM"]
+      .map((text, i) => word(text, 200 + i * 30, y, 20))
+      .join("");
+  const withLessons = (days) =>
+    fixture()
+      .replace(word("3", 65, 60), word(String(days.length), 65, 60))
+      .replace(
+        "</page>",
+        `${days.map((day, i) => lesson(100 + i * 20, day)).join("")}</page>`,
+      );
+  const parsed = report.parseClassReportXml(withLessons([2, 2, 9, 16, 16]));
+  assert.equal(parsed.report.totalLessons, 3);
+  assert.equal(parsed.rows[1].absences, 2);
+  assert.throws(() =>
+    report.parseClassReportXml(withLessons([2, 9, 16, 23, 30])),
+  );
 });

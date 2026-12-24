@@ -12,6 +12,7 @@ const common_1 = require("@nestjs/common");
 const schedule_1 = require("@nestjs/schedule");
 const class_validator_1 = require("class-validator");
 const client_1 = require("@prisma/client");
+const class_transformer_1 = require("class-transformer");
 const express_1 = require("express");
 const prisma_service_1 = require("../common/prisma.service");
 const finance_1 = require("../common/finance");
@@ -47,9 +48,36 @@ tslib_1.__decorate(
   "reason",
   void 0,
 );
+class InvoiceNote {
+  note;
+}
+tslib_1.__decorate(
+  [
+    (0, class_transformer_1.Transform)(({ value }) =>
+      typeof value === "string"
+        ? value
+            .replace(/\r/g, "")
+            .replace(/\n{2,}/g, "\n")
+            .trim()
+        : value,
+    ),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(500),
+    tslib_1.__metadata("design:type", String),
+  ],
+  InvoiceNote.prototype,
+  "note",
+  void 0,
+);
+// Çdo faturë me borxh: e papaguar ose e paguar pjesërisht.
+const OWED = { in: ["UNPAID", "PARTIAL"] };
 function invoiceWhere(q) {
   if (q.period) (0, finance_1.periodDates)(q.period);
-  if (q.status && !Object.values(client_1.InvoiceStatus).includes(q.status))
+  if (
+    q.status &&
+    q.status !== "OWED" &&
+    !Object.values(client_1.InvoiceStatus).includes(q.status)
+  )
     throw new common_1.BadRequestException(
       "Statusi i faturës është i pavlefshëm.",
     );
@@ -58,7 +86,16 @@ function invoiceWhere(q) {
     ...(q.courseId ? { courseId: q.courseId } : {}),
     ...(q.groupId ? { groupId: q.groupId } : {}),
     ...(q.period ? { period: q.period } : {}),
-    ...(q.status ? { status: q.status } : {}),
+    // Muajt "2026-09" krahasohen si tekst: nga … deri te …
+    ...(!q.period && (q.periodFrom || q.periodTo)
+      ? {
+          period: {
+            ...(q.periodFrom ? { gte: q.periodFrom } : {}),
+            ...(q.periodTo ? { lte: q.periodTo } : {}),
+          },
+        }
+      : {}),
+    ...(q.status ? { status: q.status === "OWED" ? OWED : q.status } : {}),
     ...(q.search
       ? {
           OR: [
@@ -159,6 +196,10 @@ let InvoicesController = class InvoicesController {
             ? [
                 { [key]: direction },
                 ...(key === "courseName" ? [{ period: direction }] : []),
+                // Muajt e një nxënësi bashkë, nga më i vjetri.
+                ...(key === "studentName"
+                  ? [{ studentId: "asc" }, { period: "asc" }]
+                  : []),
                 { id: "asc" },
               ]
             : [{ period: "desc" }, { number: "desc" }],
@@ -215,12 +256,34 @@ let InvoicesController = class InvoicesController {
     const pageItems = computedSort
       ? items.slice((q.page - 1) * q.limit, q.page * q.limit)
       : items;
+    // Muaji më i vjetër me borxh i secilit nxënës; muajt pas tij presin.
+    const oldest = new Map();
+    const owing = pageItems.filter((i) => OWED.in.includes(i.status));
+    const owed = owing.length
+      ? await this.db.invoice.findMany({
+          where: {
+            status: OWED,
+            studentId: { in: [...new Set(owing.map((i) => i.studentId))] },
+          },
+          select: { id: true, studentId: true, period: true },
+          orderBy: [{ period: "asc" }, { number: "asc" }],
+        })
+      : [];
+    for (const row of owed)
+      if (!oldest.has(row.studentId)) oldest.set(row.studentId, row);
+    const payFirst = (i) => {
+      const first = oldest.get(i.studentId);
+      return OWED.in.includes(i.status) && first && first.period < i.period
+        ? { id: first.id, period: first.period }
+        : null;
+    };
     return {
       ...(0, query_1.pagination)(
         total,
         q,
         pageItems.map((i) => ({
           ...i,
+          payFirst: payFirst(i),
           lastPaidAt: lastPayment(i)?.paidAt ?? null,
           lastPaidRegisteredAt: lastPayment(i)?.createdAt ?? null,
           allocations: undefined,
@@ -271,7 +334,12 @@ let InvoicesController = class InvoicesController {
       where: { id },
       include: {
         student: {
-          select: { address: true, parentName: true, parentPhone: true },
+          select: {
+            address: true,
+            parentName: true,
+            parentPhone: true,
+            notes: true,
+          },
         },
         enrollment: { select: { startDate: true } },
         allocations: {
@@ -314,6 +382,22 @@ let InvoicesController = class InvoicesController {
         id,
       );
       return { dueDate };
+    });
+  }
+  async saveNote(id, dto, req) {
+    return (0, finance_1.atomic)(this.db, async (tx) => {
+      const invoice = await tx.invoice.findUnique({ where: { id } });
+      if (!invoice) throw new common_1.NotFoundException("Fatura nuk u gjet.");
+      if (invoice.status === "VOID")
+        throw new common_1.BadRequestException("Fatura është e anuluar.");
+      if (invoice.note !== dto.note) {
+        await tx.invoice.update({ where: { id }, data: { note: dto.note } });
+        await (0, finance_1.audit)(tx, req.user.id, "INVOICE_NOTE_UPDATE", id, {
+          before: invoice.note,
+          after: dto.note,
+        });
+      }
+      return { note: dto.note };
     });
   }
   async document(id, res) {
@@ -446,5 +530,17 @@ tslib_1.__decorate(
   ],
   InvoicesController.prototype,
   "correctDeadline",
+  null,
+);
+tslib_1.__decorate(
+  [
+    (0, common_1.Patch)(":id/note"),
+    tslib_1.__param(0, (0, common_1.Param)("id", common_1.ParseUUIDPipe)),
+    tslib_1.__param(1, (0, common_1.Body)()),
+    tslib_1.__param(2, (0, common_1.Req)()),
+    tslib_1.__metadata("design:paramtypes", [String, InvoiceNote, Object]),
+  ],
+  InvoicesController.prototype,
+  "saveNote",
   null,
 );

@@ -35,7 +35,7 @@ const paidColumns = invoiceColumns.map((column) =>
 );
 const missingColumns = [
   ["studentName", "Nxënësi"],
-  ["courseName", "Kursi / Grupi"],
+  ["courseName", "Niveli"],
   ["period", "Muaji"],
 ];
 export default function Finance({ user, initialSearch, initialStatus }) {
@@ -118,11 +118,20 @@ export default function Finance({ user, initialSearch, initialStatus }) {
             value={filters.search}
             onChange={(e) => list.setFilter("search", e.target.value)}
           />
-          <MonthFilter
-            label={t("Periudha")}
-            value={filters.period}
-            onChange={(value) => list.setFilter("period", value)}
-          />
+          <div className="month-range">
+            <span>{t("Nga")}</span>
+            <MonthFilter
+              label={t("Nga muaji")}
+              value={filters.periodFrom}
+              onChange={(value) => list.setMonths(value, filters.periodTo)}
+            />
+            <span>{t("Deri")}</span>
+            <MonthFilter
+              label={t("Deri te muaji")}
+              value={filters.periodTo}
+              onChange={(value) => list.setMonths(filters.periodFrom, value)}
+            />
+          </div>
           <SortSelect
             label={t("Rendit faturat")}
             sort={sort}
@@ -147,7 +156,11 @@ export default function Finance({ user, initialSearch, initialStatus }) {
             ...["UNPAID", "PARTIAL", "PAID", "VOID"].map((key) => [
               key,
               invoiceStatuses[key],
-              counts && (counts[key] ?? 0),
+              counts &&
+                (counts[key] ?? 0) +
+                  (list.wholeDebt && key === "UNPAID"
+                    ? (counts.PARTIAL ?? 0)
+                    : 0),
             ]),
             ["MISSING", t("Muaj pa faturë"), missing ? data?.total : undefined],
           ]}
@@ -187,7 +200,9 @@ export default function Finance({ user, initialSearch, initialStatus }) {
                       </td>
                       <td>
                         {row.courseName}
-                        <small>{row.groupName}</small>
+                        {row.groupName !== row.courseName && (
+                          <small>{row.groupName}</small>
+                        )}
                       </td>
                       <td>{monthLabel(row.period)}</td>
                       <td>
@@ -207,6 +222,7 @@ export default function Finance({ user, initialSearch, initialStatus }) {
                 : data?.items.map((row) => (
                     <tr
                       key={row.id}
+                      className={row.payFirst ? "waiting-month" : undefined}
                       onDoubleClick={() => setInvoice({ id: row.id })}
                     >
                       <td>
@@ -219,9 +235,23 @@ export default function Finance({ user, initialSearch, initialStatus }) {
                       </td>
                       <td>
                         {monthLabel(row.period)}
-                        <small className="nowrap">
-                          {t("Lëshuar {0}", [dateTime(row.createdAt)])}
-                        </small>
+                        {row.payFirst ? (
+                          <button
+                            type="button"
+                            className="pay-first"
+                            onClick={() =>
+                              setInvoice({ id: row.payFirst.id, pay: true })
+                            }
+                          >
+                            {t("Së pari paguaj {0}", [
+                              monthLabel(row.payFirst.period),
+                            ])}
+                          </button>
+                        ) : (
+                          <small>
+                            {t("Lëshuar {0}", [dateTime(row.createdAt)])}
+                          </small>
+                        )}
                       </td>
                       <td>
                         {paid ? (
@@ -260,6 +290,14 @@ export default function Finance({ user, initialSearch, initialStatus }) {
                           {row.status !== "VOID" && Number(row.balance) > 0 ? (
                             <button
                               className="pay-invoice"
+                              disabled={Boolean(row.payFirst)}
+                              title={
+                                row.payFirst
+                                  ? t("Së pari paguaj {0}", [
+                                      monthLabel(row.payFirst.period),
+                                    ])
+                                  : undefined
+                              }
                               onClick={() =>
                                 setInvoice({ id: row.id, pay: true })
                               }

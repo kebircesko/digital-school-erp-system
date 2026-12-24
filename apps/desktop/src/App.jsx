@@ -13,12 +13,9 @@ import Admin from "./pages/Admin";
 import AdminTasks from "./components/AdminTasks";
 import DataQuality from "./pages/DataQuality";
 import CashClose from "./pages/CashClose";
-import Grades from "./pages/Grades";
-import Schedule from "./pages/Schedule";
 import AccountSettings from "./components/AccountSettings";
 import {
   BookOpen,
-  CalendarDays,
   ClipboardList,
   Receipt,
   ChartNoAxesCombined,
@@ -28,8 +25,6 @@ import {
   HandCoins,
   Bell,
   ArrowLeft,
-  GraduationCap,
-  CalendarClock,
   Settings,
   ChevronDown,
   Search,
@@ -58,10 +53,17 @@ const roleLabel = {
   },
 };
 const SECTION_PAGES = {
-  teaching: ["courses", "groups", "enrollments", "schedule", "grades"],
-  admin: ["cash-close", "data-quality", "tasks", "users", "audit", "backups"],
+  admin: [
+    "cash-close",
+    "data-quality",
+    "tasks",
+    "courses",
+    "users",
+    "audit",
+    "backups",
+  ],
 };
-const RESOURCE_PAGES = ["courses", "groups", "enrollments", "users"];
+const RESOURCE_PAGES = ["courses", "users"];
 const PAGES = {
   dashboard: ({
     user,
@@ -108,8 +110,6 @@ const PAGES = {
     ) : undefined,
   "cash-close": ({ user }) =>
     user.role !== "INSTRUCTOR" ? <CashClose /> : undefined,
-  grades: ({ user }) => <Grades user={user} />,
-  schedule: () => <Schedule />,
   invoices: ({ user, route, routes }) => (
     <InvoiceWorkspace
       key={routes.length}
@@ -122,17 +122,10 @@ const PAGES = {
   ),
 };
 function renderPage(context) {
-  const { page, route, routes, user, navigate } = context;
+  const { page, route, routes, user } = context;
   if (RESOURCE_PAGES.includes(page))
     return (
-      <ResourcePage
-        key={`${page}:${routes.length}`}
-        kind={page}
-        user={user}
-        navigate={navigate}
-        context={route.context}
-        initialStatus={route.status}
-      />
+      <ResourcePage key={`${page}:${routes.length}`} kind={page} user={user} />
     );
   if (page === "debts")
     return (
@@ -361,31 +354,6 @@ export default function App() {
       label: t("Nxënësit"),
       icon: Users,
     },
-    {
-      id: "courses",
-      label: t("Kurset"),
-      icon: BookOpen,
-    },
-    {
-      id: "groups",
-      label: t("Grupet"),
-      icon: CalendarDays,
-    },
-    {
-      id: "enrollments",
-      label: t("Regjistrimet"),
-      icon: ClipboardList,
-    },
-    {
-      id: "schedule",
-      label: t("Orari"),
-      icon: CalendarClock,
-    },
-    {
-      id: "grades",
-      label: t("Notat"),
-      icon: GraduationCap,
-    },
     ...(user.role !== "INSTRUCTOR"
       ? [
           {
@@ -409,6 +377,7 @@ export default function App() {
             icon: ClipboardList,
           },
           { id: "cash-close", label: t("Mbyllja e arkës"), icon: HandCoins },
+          { id: "courses", label: t("Nivelet dhe çmimet"), icon: BookOpen },
         ]
       : []),
     ...(user.role === "ADMIN"
@@ -438,20 +407,10 @@ export default function App() {
   const alertCount = paymentCount + (reminders?.total ?? 0);
   // Numri te zilja tregon vetëm vonesat; të tjerat janë brenda menysë.
   const overdueCount = paymentReminders?.overdue.total ?? 0;
-  const instructor = user.role === "INSTRUCTOR";
   const navSections = [
     {
       id: "daily",
-      ids: instructor
-        ? ["dashboard", "students", "schedule", "grades"]
-        : ["dashboard", "students", "invoices", "debts", "financial"],
-    },
-    {
-      id: "teaching",
-      label: t("Mësimi"),
-      ids: instructor
-        ? ["courses", "groups", "enrollments"]
-        : SECTION_PAGES.teaching,
+      ids: ["dashboard", "students", "invoices", "debts", "financial"],
     },
     {
       id: "admin",

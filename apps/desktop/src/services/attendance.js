@@ -13,3 +13,12 @@ export function otherAttendance(row) {
     .map(([label, count]) => `${label}: ${count}`)
     .join(" · ");
 }
+// Skedari si base64, siç e pret serveri.
+export function readBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(new Error("Skedari nuk u lexua."));
+    reader.readAsDataURL(file);
+  });
+}

@@ -1,3 +1,4 @@
+import { programLabel } from "../services/levels";
 import { t, tm } from "../services/i18n.js";
 import { useRef, useState } from "react";
 import { api } from "../services/api";
@@ -137,7 +138,7 @@ function ConfirmBatch({ rows, close, finished }) {
               <table>
                 <thead>
                   <tr>
-                    <th>{t("Nxënësi / Grupi")}</th>
+                    <th>{t("Nxënësi / Niveli")}</th>
                     <th>{t("Zbritja")}</th>
                     <th>{t("Shuma")}</th>
                     <th>{t("Afati")}</th>
@@ -462,9 +463,7 @@ export default function BatchInvoices({
                     <StudentLink id={row.studentId}>
                       <strong>{row.studentName}</strong>
                     </StudentLink>
-                    <small>
-                      {row.courseName} · {row.groupName}
-                    </small>
+                    <small>{programLabel(row.courseName, row.groupName)}</small>
                     {row.voidedInvoice && (
                       <small className="voided-note">
                         {t("E anuluar më parë: {0}{1}", [
@@ -534,8 +533,6 @@ export default function BatchInvoices({
                         {t("Çmimi mujor ")}
                         {row.monthlyPrice} € · {t("Afati: ")}
                         {date(row.dueDate)}
-                        {row.instructorName &&
-                          ` · ${t("Instruktori: ")}${row.instructorName}`}
                       </small>
                       <button
                         className="secondary batch-save-price"

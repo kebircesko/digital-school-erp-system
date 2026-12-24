@@ -1,5 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
 exports.tables = void 0;
 exports.snapshot = snapshot;
 exports.encrypt = encrypt;
@@ -113,6 +115,21 @@ function decrypt(data, key) {
     throw new Error("Formati i backup-it nuk mbështetet.");
   return result;
 }
+// Backup-et para dy niveleve kalojnë në nivele me të njëjtin SQL si migrimi.
+async function addLevels(tx) {
+  const id = "a0000000-0000-4000-8000-000000000007";
+  if (await tx.course.count({ where: { id } })) return;
+  const sql = readFileSync(
+    join(
+      __dirname,
+      "../../prisma/migrations/20261224170000_two_levels/migration.sql",
+    ),
+    "utf8",
+  );
+  for (const statement of sql.replace(/^--.*$/gm, "").split(";"))
+    if (statement.trim() && !statement.includes("ALTER TABLE"))
+      await tx.$executeRawUnsafe(statement);
+}
 async function restore(db, backup) {
   await db.$transaction(
     async (tx) => {
@@ -141,6 +158,7 @@ async function restore(db, backup) {
               });
         } else if (rows.length) await tx[table].createMany({ data: rows });
       }
+      await addLevels(tx);
     },
     {
       timeout: 120000,

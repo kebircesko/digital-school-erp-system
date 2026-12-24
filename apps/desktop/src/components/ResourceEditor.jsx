@@ -6,6 +6,7 @@ import { api } from "../services/api";
 import { moneyInput } from "../services/money.mjs";
 import DiscountDuration from "./DiscountDuration";
 import Lookup from "./Lookup";
+import LevelSelect from "./LevelSelect";
 import { useDialog } from "../hooks/useDialog";
 
 export function ResourceEditor({
@@ -55,6 +56,7 @@ export function ResourceEditor({
       }
       for (const f of config.fields)
         if (isNew && f.editOnly) delete data[f.key];
+      if (!isNew) for (const key of config.keep ?? []) data[key] = row[key];
       if (row !== "new" && row.version) data.version = row.version;
       await api(config.endpoint + (row === "new" ? "" : "/" + row.id), {
         method: row === "new" ? "POST" : "PATCH",
@@ -68,6 +70,23 @@ export function ResourceEditor({
     }
   }
   function render(f) {
+    if (f.type === "level")
+      return (
+        <LevelSelect
+          key={f.key}
+          label={f.label}
+          required
+          birthDate={initialValues.birthDate}
+          value={form[f.key]}
+          onChange={(id, selected) =>
+            setForm((previous) => ({
+              ...previous,
+              ...(id ? f.onSelect?.(selected) : {}),
+              [f.key]: id,
+            }))
+          }
+        />
+      );
     if (f.endpoint)
       return (
         <Lookup
@@ -95,39 +114,6 @@ export function ResourceEditor({
           value={form[f.key]}
           onChange={(value) => setForm({ ...form, [f.key]: value })}
         />
-      );
-    if (f.type === "days")
-      return (
-        <fieldset key={f.key}>
-          <legend>{f.label}</legend>
-          <div className="days-options">
-            {[
-              t("Hën"),
-              t("Mar"),
-              t("Mër"),
-              t("Enj"),
-              t("Pre"),
-              t("Sht"),
-              t("Die"),
-            ].map((name, i) => (
-              <label key={name}>
-                <input
-                  type="checkbox"
-                  checked={form.days.includes(i + 1)}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      days: e.target.checked
-                        ? [...form.days, i + 1].sort()
-                        : form.days.filter((d) => d !== i + 1),
-                    })
-                  }
-                />
-                {name}
-              </label>
-            ))}
-          </div>
-        </fieldset>
       );
     if (f.type === "checkbox")
       return (

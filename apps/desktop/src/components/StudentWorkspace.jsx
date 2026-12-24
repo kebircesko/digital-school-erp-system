@@ -65,6 +65,7 @@ function StudentProfile({ id, user, close }) {
         row="new"
         initialValues={{
           studentId: id,
+          birthDate: student.birthDate.slice(0, 10),
         }}
         initialLabels={{
           studentId: `${student.firstName} ${student.lastName}`,

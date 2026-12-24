@@ -5,7 +5,9 @@ const path = require("node:path");
 const [resources, directory] = process.argv.slice(2);
 const app = path.join(resources, "app.asar");
 const { createConfig } = require(path.join(app, "electron/config.cjs"));
-const { createServer } = require(path.join(app, "electron/server.cjs"));
+const { createServer, PORTS } = require(path.join(app, "electron/server.cjs"));
+// Porte të tjera, që prova të punojë edhe kur programi është i hapur.
+Object.assign(PORTS, { web: 47910, api: 47911, postgres: 47912 });
 const admin = {
   name: "Prove",
   email: "prove@test.invalid",
@@ -69,6 +71,16 @@ async function main() {
     });
   const { items } = await call(server, "/students?sort=name", { token });
   step(`renditja: ${items.map((s) => s.lastName).join(", ")}`);
+  const pdf = await fetch(`${server.apiUrl}/reports/debts.pdf`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(pdf.status, 200, "PDF-ja dështoi te programi i paketuar");
+  assert.equal(
+    Buffer.from(await pdf.arrayBuffer())
+      .subarray(0, 5)
+      .toString(),
+    "%PDF-",
+  );
   const page = await fetch(server.apiUrl.replace(/\/api$/, "/"));
   assert.match(await page.text(), /<div id="root">/);
   const backup = await call(server, "/backups", {

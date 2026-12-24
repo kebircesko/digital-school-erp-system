@@ -115,6 +115,8 @@ let UsersController = class UsersController {
           ],
         }
       : {};
+    // Instruktorët e çaktivizuar mbeten vetëm për historikun.
+    where.NOT = { role: "INSTRUCTOR", active: false };
     const [total, items] = await this.db.$transaction([
       this.db.user.count({ where }),
       this.db.user.findMany({

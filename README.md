@@ -116,33 +116,28 @@ lexohen nga `SCHOOL_*` në ambientin e API-së.
 
 ## Modulet
 
-| Moduli       | Funksionaliteti                                                                                       |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| Dashboard    | Nxënës aktivë/joaktivë, kurse, grupe, arkëtime ditore/mujore/vjetore, fatura, borxhe dhe grafik mujor |
-| Nxënësit     | CRUD, kërkim, filtrim, renditje, faqe dhe historik i kurseve/faturave/pagesave                        |
-| Kurset       | Përshkrim, çmim mujor, kohëzgjatje dhe status                                                         |
-| Grupet       | Kurs, instruktor, ditë/orë mësimi, kohëzgjatje, kapacitet dhe numër regjistrimesh                     |
-| Regjistrimet | Data, çmim individual, zbritje/ofertë, përfundim dhe ndërrim grupi me historik                        |
-| Faturat      | Aprovim nga admini, mungesa Excel, numër unik, periudhë, afat dhe PDF/printim                         |
-| Pagesat      | Cash/bankë, pagesa të pjesshme/të plota, ndarje në disa fatura dhe dëshmi PDF                         |
-| Borxhet      | Nxënësit me detyrime, faturat e papaguara dhe filtra muaj/kurs/grup                                   |
-| Raportet     | Ditore/mujore/vjetore, kurs/grup/metodë, eksport Excel/PDF                                            |
-| Përdoruesit  | Krijim/ndryshim, role, aktivizim/çaktivizim dhe fjalëkalime                                           |
-| Historiku    | Audit log i veprimeve dhe punëve automatike, me detaje (shuma, metoda, arsyeja, fushat e ndryshuara)  |
-| Notat        | Vlerësime për grup (titull, datë, pikë/maksimum); instruktori vetëm për grupet e veta                 |
-| Orari        | Orari javor nga ditët dhe ora e grupeve aktive, me filtër sipas instruktorit                          |
-| Njoftimet    | Email prindërve për faturat e papaguara dhe vijueshmërinë mujore; dërgim masiv për borxhet e vonuara  |
-| Backup       | Kopje manuale/automatike të enkriptuara, shkarkim dhe komandë rikthimi                                |
+| Moduli      | Funksionaliteti                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------- |
+| Dashboard   | Nxënës aktivë/joaktivë, arkëtime ditore/mujore/vjetore, fatura, borxhe dhe grafik mujor              |
+| Nxënësit    | CRUD, kërkim, filtrim, renditje, faqe dhe historik i kurseve/faturave/pagesave                       |
+| Nivelet     | Dy nivele sipas moshës (7–14, 15–18) me çmim mujor; ndërrim niveli me gjithë historikun              |
+| Faturat     | Aprovim nga admini, mungesa Excel, numër unik, periudhë, afat dhe PDF/printim                        |
+| Pagesat     | Cash/bankë, pagesa të pjesshme/të plota, ndarje në disa fatura dhe dëshmi PDF                        |
+| Borxhet     | Nxënësit me detyrime, faturat e papaguara dhe filtra muaj/nivel                                      |
+| Raportet    | Ditore/mujore/vjetore, nivel/metodë, eksport Excel/PDF                                               |
+| Përdoruesit | Krijim/ndryshim, role, aktivizim/çaktivizim dhe fjalëkalime                                          |
+| Historiku   | Audit log i veprimeve dhe punëve automatike, me detaje (shuma, metoda, arsyeja, fushat e ndryshuara) |
+| Njoftimet   | Email prindërve për faturat e papaguara dhe vijueshmërinë mujore; dërgim masiv për borxhet e vonuara |
+| Backup      | Kopje manuale/automatike të enkriptuara, shkarkim dhe komandë rikthimi                               |
 
 ## Rolet dhe siguria
 
 - **Administrator:** të gjitha modulet, përdoruesit, audit log, backup dhe
   anulimi i faturave dhe pagesave.
-- **Financat:** nxënës, kurse, grupe, regjistrime, fatura, pagesa, borxhe dhe
-  raporte; pa administrim përdoruesish/backup.
-- **Instruktor:** vetëm grupet, regjistrimet, notat dhe nxënësit e grupeve të
-  veta (me kontaktin e prindit); pa adresë, email, shënime të zyrës, çmime,
-  zbritje ose të dhëna financiare. Këto kufizime zbatohen në API.
+- **Financat:** nxënës, nivele, regjistrime, fatura, pagesa, borxhe dhe raporte;
+  pa administrim përdoruesish/backup.
+- **Instruktor:** roli nuk përdoret më; llogaritë janë të çaktivizuara dhe ruhen
+  vetëm për historikun.
 
 Fjalëkalimet ruhen me scrypt dhe salt të rastësishëm. Sesionet janë 8-orëshe, me
 hash të tokenit në PostgreSQL. Tokeni ruhet në memorie dhe në `sessionStorage`

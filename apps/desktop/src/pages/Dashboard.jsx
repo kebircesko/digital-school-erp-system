@@ -12,7 +12,7 @@ import {
 import { api } from "../services/api";
 import { euro } from "../services/format";
 import PaymentReminders from "../components/PaymentReminders";
-import TodayPanel, { WelcomeGuide } from "../components/TodayPanel";
+import WelcomeGuide from "../components/WelcomeGuide";
 export default function DashboardPage({
   user,
   invoiceReminders,
@@ -141,7 +141,6 @@ export default function DashboardPage({
               </>
             )}
           </div>
-          <TodayPanel user={user} />
           {data.financial?.reminders && (
             <PaymentReminders
               user={user}

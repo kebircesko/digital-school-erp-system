@@ -441,6 +441,54 @@ let EnrollmentsController = class EnrollmentsController {
       return tx.enrollment.findUnique({ where: { id } });
     });
   }
+  // Ndërrimi i nivelit: gjithë historiku i kursit kalon me nxënësin, që asnjë muaj
+  // të mos faturohet dy herë. Çmimi, zbritja dhe shumat nuk ndryshojnë.
+  level(id, dto, req) {
+    return (0, finance_1.atomic)(this.db, async (tx) => {
+      const old = await tx.enrollment.findUnique({ where: { id } });
+      if (!old) throw new common_1.NotFoundException("Regjistrimi nuk u gjet.");
+      const target = await tx.group.findUnique({
+        where: { id: dto.groupId },
+        include: { course: true },
+      });
+      if (
+        !target ||
+        target.status !== "ACTIVE" ||
+        target.course.status !== "ACTIVE" ||
+        target.courseId === old.courseId
+      )
+        throw new common_1.BadRequestException("Zgjidhni nivelin tjetër.");
+      const { studentId } = old;
+      const inTarget = { studentId, courseId: target.courseId };
+      if (
+        (await tx.enrollment.count({ where: inTarget })) ||
+        (await tx.invoice.count({ where: inTarget })) ||
+        (await tx.monthlyAttendance.count({ where: inTarget }))
+      )
+        throw new common_1.ConflictException(
+          "Nxënësi ka histori edhe në nivelin tjetër. Përfundoni këtë regjistrim dhe regjistrojeni aty nga muaji i ri.",
+        );
+      const changed = await tx.enrollment.updateMany({
+        where: { id, version: dto.version, status: "ACTIVE" },
+        data: { version: { increment: 1 } },
+      });
+      if (!changed.count)
+        throw new common_1.ConflictException(
+          "Regjistrimi është ndryshuar ose përfunduar.",
+        );
+      const where = { studentId, courseId: old.courseId };
+      const both = { courseId: target.courseId, groupId: target.id };
+      await tx.enrollment.updateMany({ where, data: both });
+      await tx.invoice.updateMany({ where, data: both });
+      await tx.grade.updateMany({ where, data: both });
+      await tx.monthlyAttendance.updateMany({
+        where,
+        data: { courseId: target.courseId },
+      });
+      await (0, finance_1.audit)(tx, req.user.id, "ENROLLMENT_TRANSFER", id);
+      return tx.enrollment.findUnique({ where: { id } });
+    });
+  }
   transfer(id, dto, req) {
     return (0, finance_1.atomic)(this.db, async (tx) => {
       const old = await tx.enrollment.findUnique({ where: { id } });
@@ -601,6 +649,39 @@ tslib_1.__decorate(
   ],
   EnrollmentsController.prototype,
   "transfer",
+  null,
+);
+class EnrollmentLevel {
+  groupId;
+  version;
+}
+tslib_1.__decorate(
+  [(0, class_validator_1.IsUUID)(), tslib_1.__metadata("design:type", String)],
+  EnrollmentLevel.prototype,
+  "groupId",
+  void 0,
+);
+tslib_1.__decorate(
+  [
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    tslib_1.__metadata("design:type", Number),
+  ],
+  EnrollmentLevel.prototype,
+  "version",
+  void 0,
+);
+tslib_1.__decorate(
+  [
+    (0, common_1.Patch)(":id/level"),
+    (0, auth_1.Roles)("ADMIN", "FINANCE"),
+    tslib_1.__param(0, (0, common_1.Param)("id", common_1.ParseUUIDPipe)),
+    tslib_1.__param(1, (0, common_1.Body)()),
+    tslib_1.__param(2, (0, common_1.Req)()),
+    tslib_1.__metadata("design:paramtypes", [String, EnrollmentLevel, Object]),
+  ],
+  EnrollmentsController.prototype,
+  "level",
   null,
 );
 exports.EnrollmentsController = EnrollmentsController = tslib_1.__decorate(

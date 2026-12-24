@@ -198,7 +198,7 @@ try {
     .getByRole("button", { name: "Me mungesa (2)", exact: true })
     .click();
   await page.getByLabel("Zgjidh Ana Test", { exact: true }).waitFor();
-  const search = page.getByLabel("Kërko nxënës, kurs ose grup për faturim");
+  const search = page.getByLabel("Kërko nxënës ose nivel për faturim");
   await search.fill("Ana");
   await page
     .getByRole("button", { name: "Me mungesa (1)", exact: true })

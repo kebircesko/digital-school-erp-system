@@ -150,3 +150,27 @@ test("saved imports retain every student, including students whose invoice alrea
   assert.equal(result.items[0].items[1].absences, 2);
   assert.equal(result.items[0].items[1].period, "2026-11");
 });
+
+test("the template saved as CSV gives the same rows with ; or ,", async () => {
+  const header = [
+    "ID nxënësit",
+    "Nxënësi",
+    "ID kursit",
+    "Muaji",
+    "Orë gjithsej",
+    "Mungesa",
+    "Me arsye",
+  ];
+  const row = [ids[0], '"Ana; ""A"", Test"', ids[1], "2025-10", 8, 3, 1];
+  for (const mark of [";", ","]) {
+    const text = `\uFEFF${header.join(mark)}\r\n${row.join(mark)}\r\n\r\n`;
+    const parsed = await attendance.parseAttendance(
+      Buffer.from(text).toString("base64"),
+      true,
+    );
+    assert.deepEqual(parsed.errors, []);
+    assert.equal(parsed.rows.length, 1);
+    assert.equal(parsed.rows[0].totalLessons, 8);
+    assert.equal(parsed.rows[0].absences, 3);
+  }
+});

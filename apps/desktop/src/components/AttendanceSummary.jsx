@@ -139,7 +139,7 @@ export default function AttendanceSummary({
         <p className="attendance-no-data">
           {courseId
             ? t(
-                "Nuk ka vijueshmëri të ngarkuar për {0} për këtë kurs. Ngarkojeni te Përgatit faturat.",
+                "Nuk ka vijueshmëri të ngarkuar për {0} për këtë nivel. Ngarkojeni te Përgatit faturat.",
                 [monthLabel(period)],
               )
             : t(

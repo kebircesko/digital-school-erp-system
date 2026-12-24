@@ -186,6 +186,8 @@ async function missingInvoiceList(db, query) {
             period = date.toISOString().slice(0, 7)
         ) {
           if (query.period && period !== query.period) continue;
+          if (query.periodFrom && period < query.periodFrom) continue;
+          if (query.periodTo && period > query.periodTo) continue;
           const { first, last } = periodDates(period);
           const enrollment = enrollments.find(
             (e) =>

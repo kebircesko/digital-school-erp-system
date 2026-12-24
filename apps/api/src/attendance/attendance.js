@@ -127,7 +127,31 @@ function integer(value) {
     );
   return Number(value);
 }
-async function parseAttendance(content) {
+// Modeli i ruajtur si CSV; Excel-i shqip ndan me pikëpresje, tjerët me presje.
+function csvRows(text) {
+  const clean = text.replace(/^\uFEFF/, "");
+  const head = clean.split(/\r?\n/, 1)[0];
+  const separator = [";", "\t", ","].find((mark) => head.includes(mark)) ?? ",";
+  const rows = [[]];
+  let cell = "",
+    quoted = false;
+  for (let i = 0; i < clean.length; i++) {
+    const char = clean[i];
+    if (quoted) {
+      if (char !== '"') cell += char;
+      else if (clean[i + 1] === '"') cell += clean[++i];
+      else quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === separator || char === "\n") {
+      rows.at(-1).push(cell.trim());
+      cell = "";
+      if (char === "\n") rows.push([]);
+    } else cell += char;
+  }
+  rows.at(-1).push(cell.trim());
+  return rows.map((row) => row.map((value) => value || null));
+}
+async function parseAttendance(content, csv = false) {
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(content) || content.length > 2800000)
     throw new BadRequestException(
       "Skedari është i pavlefshëm ose tejkalon 2 MB.",
@@ -137,7 +161,8 @@ async function parseAttendance(content) {
     throw new BadRequestException("Skedari tejkalon 2 MB.");
   const workbook = new ExcelJS.Workbook();
   try {
-    await workbook.xlsx.load(buffer);
+    if (csv) workbook.addWorksheet("CSV").addRows(csvRows(buffer.toString()));
+    else await workbook.xlsx.load(buffer);
   } catch {
     throw new BadRequestException(
       "Ngarkoni një skedar Excel .xlsx të vlefshëm.",
@@ -380,13 +405,13 @@ class AttendanceController {
   }
   async upload(dto, req) {
     const pdf = /\.pdf$/i.test(dto.filename);
-    if (!/\.(xlsx|pdf)$/i.test(dto.filename))
+    if (!/\.(xlsx|csv|pdf)$/i.test(dto.filename))
       throw new BadRequestException(
-        "Lejohen skedarë .xlsx ose raporti DSOS .pdf.",
+        "Lejohen raporti DSOS në PDF, Excel (.xlsx) dhe CSV.",
       );
     const parsed = pdf
       ? await parseClassReport(dto.content)
-      : await parseAttendance(dto.content);
+      : await parseAttendance(dto.content, /\.csv$/i.test(dto.filename));
     const previewFor = (db) =>
       pdf
         ? previewClassReport(db, parsed, dto)

@@ -2,7 +2,7 @@ import DateInput from "../components/DateInput";
 import { t } from "../services/i18n.js";
 import { useState, useEffect } from "react";
 import { api, download } from "../services/api";
-import Lookup from "../components/Lookup";
+import LevelSelect from "../components/LevelSelect";
 import { FilterTabs, Messages, Totals } from "../components/ListParts";
 import IncomeChart from "../components/IncomeChart";
 import StudentLink from "../components/StudentLink";
@@ -30,7 +30,6 @@ export default function Reports({ initialPreset = "month" }) {
   const [from, setFrom] = useState(() => presetStart(initialPreset)),
     [to, setTo] = useState(calendarDay),
     [custom, setCustom] = useState(false),
-    [courseId, setCourseId] = useState(""),
     [groupId, setGroupId] = useState(""),
     [method, setMethod] = useState(""),
     [data, setData] = useState(null),
@@ -40,7 +39,6 @@ export default function Reports({ initialPreset = "month" }) {
   const params = new URLSearchParams({
     from,
     to,
-    ...(courseId ? { courseId } : {}),
     ...(groupId ? { groupId } : {}),
     ...(method ? { method } : {}),
   }).toString();
@@ -85,7 +83,7 @@ export default function Reports({ initialPreset = "month" }) {
     setTo(calendarDay());
     setFrom(presetStart(mode));
   }
-  const filtered = Boolean(courseId || groupId || method);
+  const filtered = Boolean(groupId || method);
   const byMethod = (name) =>
     data?.methods.find((row) => row.name === name)?.amount ?? 0;
   const rows = data ? [...data.rows].reverse() : [];
@@ -161,21 +159,8 @@ export default function Reports({ initialPreset = "month" }) {
           </p>
         )}
         <div className="report-filter-grid">
-          <Lookup
-            endpoint="/courses"
-            label={t("Kursi")}
-            emptyLabel={t("Të gjitha kurset")}
-            value={courseId}
-            onChange={(id) => {
-              setCourseId(id);
-              setGroupId("");
-            }}
-          />
-          <Lookup
-            key={courseId}
-            endpoint={"/groups" + (courseId ? "?courseId=" + courseId : "")}
-            label={t("Grupi")}
-            emptyLabel={t("Të gjitha grupet")}
+          <LevelSelect
+            emptyLabel={t("Të gjitha nivelet")}
             value={groupId}
             onChange={setGroupId}
           />
@@ -192,7 +177,6 @@ export default function Reports({ initialPreset = "month" }) {
           <button
             className="text-button"
             onClick={() => {
-              setCourseId("");
               setGroupId("");
               setMethod("");
             }}
@@ -227,10 +211,7 @@ export default function Reports({ initialPreset = "month" }) {
       )}
       {data?.rows.length > 0 && (
         <div className="report-breakdowns">
-          {[
-            ["courses", t("Sipas kursit")],
-            ["groups", t("Sipas grupit")],
-          ].map(([key, title]) => (
+          {[["courses", t("Sipas nivelit")]].map(([key, title]) => (
             <Breakdown key={key} title={title} rows={data[key]} />
           ))}
         </div>
@@ -246,7 +227,7 @@ export default function Reports({ initialPreset = "month" }) {
                 <tr>
                   <th>{t("Data")}</th>
                   <th>{t("Nxënësi")}</th>
-                  <th>{t("Kursi / Grupi")}</th>
+                  <th>{t("Niveli")}</th>
                   <th>{t("Metoda")}</th>
                   <th>{t("Shuma")}</th>
                   <th>{t("Përdoruesi")}</th>
@@ -264,10 +245,10 @@ export default function Reports({ initialPreset = "month" }) {
                         </small>
                       </div>
                     </td>
-                    <td data-label={t("Kursi / Grupi")}>
+                    <td data-label={t("Niveli")}>
                       <div>
                         {r.course}
-                        <small>{r.group}</small>
+                        {r.group !== r.course && <small>{r.group}</small>}
                       </div>
                     </td>
                     <td data-label={t("Metoda")}>{methodName(r.method)}</td>

@@ -1,7 +1,7 @@
 import { FormInput } from "./DateInput";
 import { t, tm } from "../services/i18n.js";
 import { useState, useEffect } from "react";
-import Lookup from "./Lookup";
+import LevelSelect from "./LevelSelect";
 import { calendarDay, date, euro, monthLabel } from "../services/format";
 import { moneyInput } from "../services/money.mjs";
 import { X } from "lucide-react";
@@ -257,7 +257,7 @@ export default function StudentModal({
               <ol className="stepper" aria-label={t("Hapat e regjistrimit")}>
                 {[
                   ["details", t("Nxënësi")],
-                  ["group", t("Grupi dhe çmimi")],
+                  ["group", t("Niveli dhe çmimi")],
                   ["review", t("Konfirmimi")],
                 ].map(([id, label], index, all) => {
                   const current = all.findIndex(([key]) => key === step);
@@ -285,7 +285,7 @@ export default function StudentModal({
                 {field("firstName", t("Emri"), "text", true, 80)}
                 {field("lastName", t("Mbiemri"), "text", true, 80)}
                 {field("birthDate", t("Data e lindjes"), "date")}
-                {/* Nxënësi i ri që futet në grup duhet të jetë aktiv. */}
+                {/* Nxënësi i ri që regjistrohet në nivel duhet të jetë aktiv. */}
                 {!(student === "new" && withGroup) && (
                   <label>
                     {t("Statusi")}
@@ -341,16 +341,15 @@ export default function StudentModal({
                   disabled={busy}
                   onChange={(e) => setWithGroup(e.target.checked)}
                 />
-                {t("Vazhdo me grupin dhe faturën e parë")}
+                {t("Vazhdo me nivelin dhe faturën e parë")}
               </label>
             )}
             {step === "group" && (
               <fieldset disabled={busy} className="workflow-fields">
-                <Lookup
-                  endpoint="/groups?status=ACTIVE"
-                  label={t("Grupi")}
+                <LevelSelect
+                  required
+                  birthDate={form.birthDate}
                   value={enrollment.groupId}
-                  initialLabel={enrollment.groupName}
                   onChange={(id, row) =>
                     setEnrollment({
                       ...enrollment,
@@ -435,7 +434,7 @@ export default function StudentModal({
                 </h3>
                 <dl>
                   {[
-                    [t("Grupi"), enrollment.groupName],
+                    [t("Niveli"), enrollment.groupName],
                     [
                       t("Periudha"),
                       `${date(enrollment.startDate)} – ${enrollment.endDate ? date(enrollment.endDate) : t("Pa afat")}`,

@@ -51,6 +51,22 @@ function lines(words) {
   }));
 }
 
+// DSOS e rreshton orën dy herë kur hapet sërish për prezencë: një "Not taken" dhe
+// një me mësimdhënësin, me datë e orë të njëjtë. Numërohet një herë.
+function repeatedLessons(pages, listed) {
+  const times = pages.flatMap((words) =>
+    lines(words)
+      .map((line) => line.words.map((w) => w.text).join(" "))
+      .filter((line) => !/Generated:/i.test(line))
+      .flatMap(
+        (line) =>
+          line.match(/\b[A-Z][a-z]{2} \d{1,2}, \d{4} \d{1,2}:\d{2} [AP]M\b/g) ??
+          [],
+      ),
+  );
+  return times.length === listed ? listed - new Set(times).size : 0;
+}
+
 // Poppler emits escaped XML. Read coordinates rather than treating a wrapped
 // name or a repeated page heading as another student's attendance row.
 function parseClassReportXml(xml) {
@@ -91,7 +107,8 @@ function parseClassReportXml(xml) {
   periodDates(period);
   if (period > today().slice(0, 7))
     fail("Nuk importohet vijueshmëri për muaj të ardhshëm.");
-  const lessonCount = Number(firstLines.match(/LESSONS\s+(\d+)\s+total/i)?.[1]);
+  const listed = Number(firstLines.match(/LESSONS\s+(\d+)\s+total/i)?.[1]);
+  const lessonCount = listed - repeatedLessons(pages, listed);
   if (!Number.isInteger(lessonCount) || lessonCount < 1 || lessonCount > 1000)
     fail("Nuk u lexua numri i orëve te LESSONS.");
   const daysInMonth = new Date(
@@ -294,25 +311,23 @@ const nameKey = (name) =>
     .replace(/[\s'-]/g, "");
 
 async function previewClassReport(db, parsed, dto) {
-  if (!dto.groupId) fail("Zgjidhni grupin e këtij raporti para ngarkimit.");
-  const group = await db.group.findUnique({ where: { id: dto.groupId } });
-  if (!group) fail("Grupi nuk u gjet.");
+  // Nxënësi gjendet me emër te krejt regjistrimet e atij muaji; regjistrimi më i ri i pari.
   const { first, last } = periodDates(parsed.report.period);
   const enrollments = await db.enrollment.findMany({
     where: {
-      groupId: group.id,
       startDate: { lte: last },
       OR: [{ endDate: null }, { endDate: { gte: first } }],
+      student: { status: "ACTIVE" },
     },
     include: { student: true },
-    orderBy: { id: "asc" },
+    orderBy: [{ startDate: "desc" }, { id: "asc" }],
   });
-  const students = [
-    ...new Map(enrollments.map((e) => [e.student.id, e.student])).values(),
-  ];
+  const enrollmentOf = new Map();
+  for (const e of enrollments)
+    if (!enrollmentOf.has(e.student.id)) enrollmentOf.set(e.student.id, e);
+  const students = [...enrollmentOf.values()].map((e) => e.student);
   const existing = await db.monthlyAttendance.findMany({
     where: {
-      courseId: group.courseId,
       period: parsed.report.period,
       studentId: { in: students.map((s) => s.id) },
     },
@@ -339,7 +354,7 @@ async function previewClassReport(db, parsed, dto) {
       errors.push({
         row: row.row,
         message:
-          "Lidheni emrin e raportit me një nxënës të regjistruar në këtë grup për këtë muaj.",
+          "Emri nuk u gjet. Zgjidheni nxënësin në listë ose regjistrojeni së pari.",
       });
     if (student && seen.has(student.id))
       errors.push({
@@ -348,24 +363,26 @@ async function previewClassReport(db, parsed, dto) {
           "I njëjti nxënës është lidhur me dy rreshta. Kontrolloni emrat.",
       });
     if (student) seen.add(student.id);
-    const before = existing.find((a) => a.studentId === student?.id);
+    const courseId = student ? enrollmentOf.get(student.id).courseId : null;
+    const before = existing.find(
+      (a) => a.studentId === student?.id && a.courseId === courseId,
+    );
     if (
-      before?.sourceCounts?.groupId &&
-      before.sourceCounts.groupId !== group.id
+      before?.sourceCounts?.className &&
+      before.sourceCounts.className !== parsed.report.className
     )
       errors.push({
         row: row.row,
         message:
-          "Ka vijueshmëri nga një grup tjetër për këtë nxënës dhe kurs në këtë muaj. Kërkohet kontroll para bashkimit.",
+          "Ka vijueshmëri nga një klasë tjetër për këtë nxënës në këtë muaj. Kërkohet kontroll para bashkimit.",
       });
     return {
       ...row,
-      sourceCounts: { ...row.sourceCounts, groupId: group.id },
       studentId: student?.id ?? null,
       studentName: student
         ? `${student.firstName} ${student.lastName}`
         : row.reportName,
-      courseId: group.courseId,
+      courseId,
       replacesExisting: !!before,
       revision: before?.updatedAt.toISOString() ?? null,
     };
@@ -374,14 +391,10 @@ async function previewClassReport(db, parsed, dto) {
     .update(dto.content)
     .update(
       JSON.stringify({
-        group,
-        enrollments: enrollments.map((e) => [
-          e.id,
-          e.version,
-          e.student.id,
-          e.student.version,
-        ]),
         items,
+        members: items.map(
+          (row) => students.find((s) => s.id === row.studentId)?.version,
+        ),
       }),
     )
     .digest("hex");
@@ -391,11 +404,19 @@ async function previewClassReport(db, parsed, dto) {
     previewToken,
     valid: errors.length === 0,
     count: items.length,
-    report: { ...parsed.report, groupName: group.name },
-    students: students.map((s) => ({
-      id: s.id,
-      name: `${s.firstName} ${s.lastName}`,
-    })),
+    report: parsed.report,
+    // Datëlindja i dallon dy nxënës me emër të njëjtë.
+    students: students
+      .map((s) => ({
+        id: s.id,
+        name: [
+          `${s.firstName} ${s.lastName}`,
+          s.birthDate?.toISOString().slice(0, 10),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "sq")),
   };
 }
 

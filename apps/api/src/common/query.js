@@ -13,6 +13,8 @@ class ListQuery {
   groupId;
   studentId;
   period;
+  periodFrom;
+  periodTo;
   from;
   to;
   method;
@@ -24,6 +26,26 @@ class ListQuery {
   limit = 20;
 }
 exports.ListQuery = ListQuery;
+tslib_1.__decorate(
+  [
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.Matches)(/^\d{4}-(0[1-9]|1[0-2])$/),
+    tslib_1.__metadata("design:type", String),
+  ],
+  ListQuery.prototype,
+  "periodFrom",
+  void 0,
+);
+tslib_1.__decorate(
+  [
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.Matches)(/^\d{4}-(0[1-9]|1[0-2])$/),
+    tslib_1.__metadata("design:type", String),
+  ],
+  ListQuery.prototype,
+  "periodTo",
+  void 0,
+);
 tslib_1.__decorate(
   [
     (0, class_validator_1.IsOptional)(),

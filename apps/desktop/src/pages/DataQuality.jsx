@@ -44,7 +44,7 @@ export default function DataQuality({ navigate }) {
       )}
       <div className="quality-grid">
         {[
-          ["noGroup", "Pa grup", "Pa regjistrim aktiv në datën e sotme."],
+          ["noGroup", "Pa nivel", "Pa regjistrim aktiv në datën e sotme."],
           [
             "incompletePhone",
             "Telefon i paplotë",

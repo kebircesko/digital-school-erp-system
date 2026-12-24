@@ -2,28 +2,23 @@ import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 import { t, tm } from "../services/i18n.js";
 import { api } from "../services/api";
-import { calendarDay, date, dateTime, monthLabel } from "../services/format";
+import { calendarDay, dateTime, monthLabel } from "../services/format";
 
 function previousMonth() {
   const [year, month] = calendarDay().slice(0, 7).split("-").map(Number);
   return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
 }
 
-// Notat dhe njoftimet me email për prindin, në profilin e nxënësit.
+// Njoftimet me email për prindin, në profilin e nxënësit.
 export default function StudentExtras({ student, role }) {
   const canNotify = role !== "INSTRUCTOR";
-  const [grades, setGrades] = useState([]),
-    [notifications, setNotifications] = useState([]),
+  const [notifications, setNotifications] = useState([]),
     [period, setPeriod] = useState(previousMonth()),
-    [allGrades, setAllGrades] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
 
   useEffect(() => {
-    api(`/grades?studentId=${student.id}`)
-      .then(setGrades)
-      .catch(() => setGrades([]));
     if (canNotify)
       api(`/notifications?studentId=${student.id}`)
         .then(setNotifications)
@@ -54,38 +49,6 @@ export default function StudentExtras({ student, role }) {
 
   return (
     <div className="student-extras">
-      <section className="card student-extra-card">
-        <h3>{t("Notat")}</h3>
-        {grades.length ? (
-          <table>
-            <tbody>
-              {grades.slice(0, allGrades ? undefined : 10).map((grade) => (
-                <tr key={grade.id}>
-                  <td>{date(grade.date)}</td>
-                  <td>{grade.course.name}</td>
-                  <td>{grade.title}</td>
-                  <td>
-                    <strong>
-                      {grade.score}/{grade.maxScore}
-                    </strong>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="muted">{t("Ende nuk ka nota.")}</p>
-        )}
-        {!allGrades && grades.length > 10 && (
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => setAllGrades(true)}
-          >
-            {t("Shfaq të gjitha ({0})", [grades.length])}
-          </button>
-        )}
-      </section>
       {canNotify && (
         <section className="card student-extra-card">
           <h3>

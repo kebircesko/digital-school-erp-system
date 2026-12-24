@@ -166,12 +166,10 @@ export async function chatbotChecks({ db }) {
       /pa asnjë pagesë/,
     );
     checks += 3;
-    const free = await ask({ action: "free_groups", search: "asistent" });
-    assert.match(free.groups[0].detail, /Hën, Mër 10:00 · 3 të lira nga 5/);
     const absent = await ask({ action: "absences", period: "2020-02" });
     assert.equal(absent.students[0].id, cesk.id);
     assert.match(absent.students[0].detail, /mungoi 5 nga 8 orë/);
-    checks += 2;
+    checks += 1;
     const ready = await ask({
       action: "prepare_payment",
       search: "Çesk Asistenti",

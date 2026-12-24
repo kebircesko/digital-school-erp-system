@@ -25,7 +25,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import ActionMenu from "../components/ActionMenu";
 import Badge from "../components/Badge";
 import SortableHeader from "../components/SortableHeader";
-import Lookup from "../components/Lookup";
+import LevelSelect from "../components/LevelSelect";
 import StudentNoteDialog from "../components/StudentNoteDialog";
 import EndEnrollmentDialog from "../components/EndEnrollmentDialog";
 import { useShortcut } from "../hooks/useShortcut";
@@ -49,7 +49,6 @@ export default function StudentsPage({
     [status, setStatus] = useState(saved.status ?? initialStatus),
     [sort, setSort] = useState(saved.sort ?? "newest"),
     [filter, setFilter] = useState(saved.filter ?? initialFilter),
-    [courseId, setCourseId] = useState(saved.courseId ?? ""),
     [groupId, setGroupId] = useState(saved.groupId ?? ""),
     [page, setPage] = useState(1),
     [editing, setEditing] = useState(initialCreate ? "new" : null),
@@ -66,23 +65,20 @@ export default function StudentsPage({
     status,
     sort,
     filter,
-    courseId,
     groupId,
   });
   const advancedCount = [
     status,
-    courseId,
     groupId,
     filter && !["debt", "noGroup"].includes(filter),
   ].filter(Boolean).length;
   const [showFilters, setShowFilters] = useState(advancedCount > 0);
-  const filtered = Boolean(query || status || filter || courseId || groupId);
+  const filtered = Boolean(query || status || filter || groupId);
   function clearFilters() {
     setFilter("");
     setStatus("");
     setSearch("");
     setQuery("");
-    setCourseId("");
     setGroupId("");
     setPage(1);
   }
@@ -110,7 +106,6 @@ export default function StudentsPage({
         status,
         sort,
         ...(filter ? { filter } : {}),
-        ...(courseId ? { courseId } : {}),
         ...(groupId ? { groupId } : {}),
         page: String(page),
       })}`.replace("status=&", ""),
@@ -125,7 +120,7 @@ export default function StudentsPage({
         if (!controller.signal.aborted) setError(e.message);
       });
     return () => controller.abort();
-  }, [query, status, sort, page, revision, updates, filter, courseId, groupId]);
+  }, [query, status, sort, page, revision, updates, filter, groupId]);
   async function remove() {
     await api(`/students/${deleting.id}`, { method: "DELETE" });
     setNotice(t("Nxënësi u fshi me sukses."));
@@ -138,7 +133,7 @@ export default function StudentsPage({
     ["birthDate", "Datëlindja"],
     ["parentName", "Prindi / Kujdestari"],
     ["parentPhone", "Telefoni"],
-    ["group", "Grupi"],
+    ["group", "Niveli"],
     ["status", "Statusi"],
   ];
   const [sortKey, sortDirection] = sort.split(":");
@@ -208,7 +203,7 @@ export default function StudentsPage({
               ...(canWrite
                 ? [
                     ["debt", "Me borxh"],
-                    ["noGroup", "Pa grup"],
+                    ["noGroup", "Pa nivel"],
                   ]
                 : []),
             ])}
@@ -246,22 +241,9 @@ export default function StudentsPage({
               </p>
             )}
             <div className="form-grid">
-              <Lookup
-                endpoint="/courses"
-                label={t("Sipas kursit")}
-                alwaysSearch
-                value={courseId}
-                onChange={(id) => {
-                  setCourseId(id);
-                  setGroupId("");
-                  setPage(1);
-                }}
-              />
-              <Lookup
-                key={courseId}
-                endpoint={`/groups${courseId ? `?courseId=${courseId}` : ""}`}
-                label={t("Sipas grupit")}
-                alwaysSearch
+              <LevelSelect
+                label={t("Sipas nivelit")}
+                emptyLabel={t("Të gjitha nivelet")}
                 value={groupId}
                 onChange={(id) => {
                   setGroupId(id);
@@ -354,13 +336,13 @@ export default function StudentsPage({
                       ))
                     ) : (
                       <>
-                        <span>{t("Pa grup")}</span>
+                        <span>{t("Pa nivel")}</span>
                         {canWrite && (
                           <button
                             className="secondary"
                             onClick={() => setEnrolling(s)}
                           >
-                            {t("Regjistro në grup")}
+                            {t("Regjistro në nivel")}
                           </button>
                         )}
                       </>
@@ -492,7 +474,10 @@ export default function StudentsPage({
         <ResourceEditor
           config={getResources().enrollments}
           row="new"
-          initialValues={{ studentId: enrolling.id }}
+          initialValues={{
+            studentId: enrolling.id,
+            birthDate: enrolling.birthDate.slice(0, 10),
+          }}
           initialLabels={{
             studentId: `${enrolling.firstName} ${enrolling.lastName}`,
           }}
@@ -539,7 +524,6 @@ export default function StudentsPage({
               setStatus("");
               setSearch("");
               setQuery("");
-              setCourseId("");
               setGroupId("");
               setSort("newest");
               setPage(1);

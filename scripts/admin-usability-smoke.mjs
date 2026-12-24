@@ -242,9 +242,7 @@ try {
     await palette.getByRole("option", { name: /^Arta Testi/ }).click();
     await page.getByRole("dialog", { name: "Profili · Arta Testi" }).waitFor();
     if (role !== "INSTRUCTOR") {
-      await page
-        .getByRole("button", { name: "Regjistro në kurs / grup" })
-        .click();
+      await page.getByRole("button", { name: "Regjistro në nivel" }).click();
       assert.equal(
         await page
           .getByRole("dialog")
@@ -254,22 +252,15 @@ try {
       );
       await page
         .getByRole("dialog")
-        .getByLabel("Grupi", { exact: true })
+        .getByLabel("Niveli", { exact: true })
         .selectOption(group.id);
       assert.equal(
         await page
           .getByRole("dialog")
-          .getByLabel("Grupi", { exact: true })
+          .getByLabel("Niveli", { exact: true })
           .locator("option:checked")
           .textContent(),
-        "Grupi A · Instruktori",
-      );
-      assert.equal(
-        await page
-          .getByRole("dialog")
-          .getByText("Instruktori: Instruktori", { exact: true })
-          .count(),
-        1,
+        "Grupi A",
       );
       assert.equal(
         await page
@@ -282,9 +273,7 @@ try {
       await page.getByRole("button", { name: "Anulo", exact: true }).click();
     } else {
       assert.equal(
-        await page
-          .getByRole("button", { name: "Regjistro në kurs / grup" })
-          .count(),
+        await page.getByRole("button", { name: "Regjistro në nivel" }).count(),
         0,
       );
       assert.equal(
@@ -329,7 +318,7 @@ try {
         ["Telefoni i prindit", "044123456"],
       ])
         await dialog.getByLabel(label, { exact: true }).fill(value);
-      await dialog.getByLabel("Vazhdo me grupin dhe faturën e parë").uncheck();
+      await dialog.getByLabel("Vazhdo me nivelin dhe faturën e parë").uncheck();
       await dialog.getByRole("button", { name: "Ruaj nxënësin" }).click();
       await page
         .getByRole("dialog", { name: "Profili · Arta Testi" })
@@ -352,28 +341,6 @@ try {
         .click();
       await page.getByRole("heading", { name: "Regjistro pagesë" }).waitFor();
       await page.getByRole("button", { name: "Anulo", exact: true }).click();
-      await page
-        .locator("nav")
-        .getByRole("button", { name: "Mësimi", exact: true })
-        .click();
-      await page
-        .locator("nav")
-        .getByRole("button", { name: "Kurset", exact: true })
-        .click();
-      await page
-        .getByRole("button", { name: course.name, exact: true })
-        .click();
-      await page
-        .getByRole("status")
-        .filter({ hasText: "Regjistrimet: Programimi" })
-        .waitFor();
-      await page.getByText("Nuk u gjetën regjistrime.").waitFor();
-      assert(
-        requests.some(
-          (r) =>
-            r.path === "/enrollments" && r.query.includes("courseId=course-1"),
-        ),
-      );
       await page
         .locator("nav")
         .getByRole("button", { name: "Faturat", exact: true })

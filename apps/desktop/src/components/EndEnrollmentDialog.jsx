@@ -40,15 +40,15 @@ export default function EndEnrollmentDialog({
         className="modal small"
         role="dialog"
         aria-modal="true"
-        aria-label={t("Largo nga grupi")}
+        aria-label={t("Përfundo regjistrimin")}
       >
-        <h2>{t("Largo nga grupi")}</h2>
+        <h2>{t("Përfundo regjistrimin")}</h2>
         <p>
           <strong>{name}</strong> · {enrollment.group.name}
         </p>
         <p>
           {t(
-            "Përfundon vetëm ky regjistrim. Nxënësi, grupet e tjera dhe faturat ekzistuese ruhen.",
+            "Pas këtij muaji nuk lëshohen më fatura. Nxënësi dhe faturat ekzistuese ruhen.",
           )}
         </p>
         <form onSubmit={submit}>
@@ -78,7 +78,7 @@ export default function EndEnrollmentDialog({
               {t("Anulo")}
             </button>
             <button className="primary" disabled={busy}>
-              {busy ? t("Duke ruajtur…") : t("Largo nga grupi")}
+              {busy ? t("Duke ruajtur…") : t("Përfundo regjistrimin")}
             </button>
           </div>
         </form>

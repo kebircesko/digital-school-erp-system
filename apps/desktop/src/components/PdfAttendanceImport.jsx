@@ -1,11 +1,9 @@
 import { t, tm } from "../services/i18n.js";
-import { useState } from "react";
-import { Upload } from "lucide-react";
-import Lookup from "./Lookup";
+import { useEffect, useState } from "react";
 import { monthLabel } from "../services/format";
 import { api } from "../services/api";
-export default function PdfAttendanceImport({ imported }) {
-  const [groupId, setGroupId] = useState("");
+import { readBase64 } from "../services/attendance";
+export default function PdfAttendanceImport({ file, imported, close }) {
   const [upload, setUpload] = useState(null);
   const [preview, setPreview] = useState(null);
   const [matches, setMatches] = useState({});
@@ -24,7 +22,6 @@ export default function PdfAttendanceImport({ imported }) {
       method: "POST",
       body: JSON.stringify({
         ...body,
-        groupId,
         matches: mapping(values),
       }),
       signal: AbortSignal.timeout(60000),
@@ -39,36 +36,35 @@ export default function PdfAttendanceImport({ imported }) {
     );
     setChanged(false);
   }
-  async function choose(file) {
-    setUpload(null);
+  async function open(body) {
     setPreview(null);
     setMatches({});
     setError("");
-    if (!file) return;
-    if (!/\.pdf$/i.test(file.name) || file.size > 2 * 1024 * 1024) {
-      setError(t("Ngarkoni raportin origjinal PDF deri në 2 MB."));
-      return;
-    }
     setBusy(true);
     try {
-      const content = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1]);
-        reader.onerror = () => reject(new Error(t("Skedari nuk u lexua.")));
-        reader.readAsDataURL(file);
-      });
-      const body = {
-        filename: file.name,
-        content,
-      };
       await check(body);
-      setUpload(body);
     } catch (e) {
       setError(e.message);
     } finally {
       setBusy(false);
     }
   }
+  useEffect(() => {
+    let current = true;
+    readBase64(file)
+      .then((content) => {
+        if (!current) return;
+        const body = { filename: file.name, content };
+        setUpload(body);
+        return open(body);
+      })
+      .catch((e) => current && setError(e.message));
+    return () => {
+      current = false;
+    };
+    // Komponenti hapet nga e para për çdo skedar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file]);
   async function recheck() {
     setBusy(true);
     setError("");
@@ -89,7 +85,6 @@ export default function PdfAttendanceImport({ imported }) {
         method: "POST",
         body: JSON.stringify({
           ...upload,
-          groupId,
           matches: mapping(matches),
           commit: true,
           previewToken: preview.previewToken,
@@ -113,52 +108,8 @@ export default function PdfAttendanceImport({ imported }) {
     }
   }
   return (
-    <section className="card attendance-import pdf-attendance-import">
-      <div className="card-heading">
-        <div>
-          <h2>{t("Vijueshmëria nga PDF i DSOS")}</h2>
-          <p>
-            {t(
-              "Muaji dhe klasa lexohen nga raporti. P numërohet si prezent, A si mungesë. U, T dhe ditët pa shënim ruhen veçmas.",
-            )}
-          </p>
-        </div>
-      </div>
-      <fieldset disabled={busy} className="pdf-import-controls">
-        <Lookup
-          endpoint="/groups"
-          label={t("Grupi në ERP")}
-          value={groupId}
-          onChange={(id) => {
-            setGroupId(id);
-            setUpload(null);
-            setPreview(null);
-            setMatches({});
-            setError("");
-          }}
-        />
-        <label className="secondary upload-label">
-          <Upload size={16} />
-          {busy ? t("Duke përpunuar…") : t("Ngarko raportin PDF")}
-          <input
-            aria-label={t("Ngarko raportin PDF të vijueshmërisë")}
-            type="file"
-            accept=".pdf"
-            disabled={busy || !groupId}
-            onChange={(e) => {
-              choose(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-        </label>
-      </fieldset>
-      {!groupId && (
-        <p className="muted">
-          {t(
-            "Zgjidhni grupin ku janë regjistruar këta nxënës, pastaj ngarkoni raportin e tij.",
-          )}
-        </p>
-      )}
+    <div className="pdf-attendance-import">
+      {busy && !preview && <p role="status">{t("Duke përpunuar…")}</p>}
       {error && (
         <div className="error" role="alert">
           {tm(error)}
@@ -177,11 +128,6 @@ export default function PdfAttendanceImport({ imported }) {
             {t("Klasa në raport: ")}
             <strong>{preview.report.className}</strong>
           </p>
-          <p>
-            {t("Grupi në ERP: {0}. Kontrolloni që përputhen para ruajtjes.", [
-              preview.report.groupName,
-            ])}
-          </p>
           {preview.errors.length > 0 && (
             <div className="error pdf-import-errors" role="alert">
               {preview.errors.map((e, i) => (
@@ -191,7 +137,7 @@ export default function PdfAttendanceImport({ imported }) {
           )}
           <p className="muted">
             {t(
-              "Kontrolloni emrat e lidhur automatikisht. Emrat që mungojnë ose përsëriten duhen zgjedhur nga lista; nxënësi duhet të ketë regjistrim në grup për këtë muaj.",
+              "Emrat lidhen vetë. Ata që mungojnë ose përsëriten zgjidhen nga lista; nxënësi duhet të jetë i regjistruar për këtë muaj.",
             )}
           </p>
           <div className="table-scroll">
@@ -251,15 +197,7 @@ export default function PdfAttendanceImport({ imported }) {
             </table>
           </div>
           <div className="modal-actions">
-            <button
-              className="secondary"
-              disabled={busy}
-              onClick={() => {
-                setPreview(null);
-                setUpload(null);
-                setMatches({});
-              }}
-            >
+            <button className="secondary" disabled={busy} onClick={close}>
               {t("Anulo")}
             </button>
             <button className="secondary" disabled={busy} onClick={recheck}>
@@ -282,6 +220,6 @@ export default function PdfAttendanceImport({ imported }) {
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 }

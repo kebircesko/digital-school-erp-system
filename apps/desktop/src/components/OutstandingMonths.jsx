@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { t } from "../services/i18n.js";
 import { monthLabel } from "../services/format";
-import { usePaymentFocus } from "../hooks/usePaymentFocus";
 const balanceOf = (row) =>
   Number(row.balance ?? Number(row.amount) - Number(row.paidAmount));
 const sum = (rows) =>
@@ -13,28 +12,18 @@ export default function OutstandingMonths({
   selectedId,
   open,
   paySeveral,
-  hideSelected = false,
-  focusPayment = false,
 }) {
   const [showAll, setShowAll] = useState(false);
-  const all = [...invoices].sort(
+  const rows = [...invoices].sort(
     (a, b) =>
       a.period.localeCompare(b.period) || a.number.localeCompare(b.number),
   );
-  const oldest = all[0]?.period;
-  const rows = hideSelected ? all.filter((row) => row.id !== selectedId) : all;
-  const payable = rows.find(
-    (row) => row.period === oldest && row.id !== selectedId,
-  );
-  const paymentRef = usePaymentFocus(focusPayment ? payable?.id : null);
+  const oldest = rows[0]?.period;
   if (!rows.length) return null;
   const periods = [...new Set(rows.map((row) => row.period))];
   // Një muaj i vetëm i fshehur nuk ia vlen një buton.
   const visible =
     showAll || periods.length <= LIMIT + 1 ? periods : periods.slice(0, LIMIT);
-  const title = hideSelected
-    ? t("Borxhe të tjera të këtij nxënësi")
-    : t("Muajt e papaguar");
   return (
     <section
       className="payment-months outstanding-months"
@@ -42,10 +31,10 @@ export default function OutstandingMonths({
     >
       <div className="payment-months-heading">
         <div>
-          <h3>{title}</h3>
+          <h3>{t("Muajt e papaguar")}</h3>
           <p>{t("Borxhi gjithsej: {0} €", [sum(rows)])}</p>
         </div>
-        {paySeveral && all.length > 1 && (
+        {paySeveral && rows.length > 1 && (
           <button type="button" className="secondary" onClick={paySeveral}>
             {t("Paguaj disa muaj bashkë")}
           </button>
@@ -94,18 +83,13 @@ export default function OutstandingMonths({
                 ) : (
                   open && (
                     <button
-                      ref={
-                        focusPayment && row.id === payable?.id
-                          ? paymentRef
-                          : null
-                      }
                       type="button"
                       className={period === oldest ? "primary" : "secondary"}
                       disabled={period !== oldest}
                       onClick={() => open(row)}
                     >
                       {month.length > 1
-                        ? t("Paguaj këtë kurs")
+                        ? t("Paguaj këtë faturë")
                         : t("Paguaj këtë muaj")}
                     </button>
                   )

@@ -918,7 +918,38 @@ export async function erpChecks({
     invalid.records.payment[0].amount = "-1.00";
     await assert.rejects(snapshotTools.restore(restored, invalid));
     assert.equal(await restored.invoice.count(), invoiceCount);
-    extra += 4;
+    // Backup-i nga koha e grupeve kalon vetë në dy nivelet, me të njëjtat shuma.
+    const older = JSON.parse(JSON.stringify(saved));
+    const levelRow = (row) => /^[ab]0000000-0000-4000-8000-/.test(row.id);
+    older.records.group = older.records.group.filter((row) => !levelRow(row));
+    older.records.course = older.records.course.filter((row) => !levelRow(row));
+    await snapshotTools.restore(restored, older);
+    const paid = async (db) =>
+      String(
+        (await db.invoice.aggregate({ _sum: { paidAmount: true } }))._sum
+          .paidAmount,
+      );
+    const paidBefore = String(
+      older.records.invoice.reduce(
+        (sum, row) => sum + Number(row.paidAmount),
+        0,
+      ),
+    );
+    assert.equal(Number(await paid(restored)), Number(paidBefore));
+    assert.equal(await restored.invoice.count(), invoiceCount);
+    const activeCourses = await restored.course.findMany({
+      where: { status: "ACTIVE" },
+    });
+    assert.deepEqual(activeCourses.map((row) => row.name).sort(), [
+      "Programim 15–18 vjeç",
+      "Programim 7–14 vjeç",
+    ]);
+    assert.ok(
+      await restored.enrollment.count({
+        where: { courseId: { in: activeCourses.map((row) => row.id) } },
+      }),
+    );
+    extra += 8;
   } finally {
     await restored.$disconnect();
   }

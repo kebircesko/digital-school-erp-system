@@ -25,6 +25,14 @@ test("ordinary invoice remains one A4 page", async () => {
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
   assert.equal(pages(pdf), 1);
 });
+test("optional note is printed only when written and stays on one page", async () => {
+  const pdf = (note) => invoiceTools.invoicePdf({ ...sample, note });
+  const without = await pdf("");
+  const short = await pdf("Çmimi me zbritje për vëlla.");
+  assert.ok(short.length > without.length);
+  assert.equal(pages(short), 1);
+  assert.equal(pages(await pdf("rresht\n".repeat(70))), 1);
+});
 test("long names and many payments paginate without creating empty footer pages", async () => {
   const pdf = await invoiceTools.invoicePdf({
     ...sample,

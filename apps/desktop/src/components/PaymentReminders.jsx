@@ -121,7 +121,7 @@ export default function PaymentReminders({
             <thead>
               <tr>
                 {[
-                  ["studentName", "Nxënësi / Kursi"],
+                  ["studentName", "Nxënësi / Niveli"],
                   ["dueDate", "Afati"],
                   ["days", "Ditët"],
                   ["balance", "Mbetja"],

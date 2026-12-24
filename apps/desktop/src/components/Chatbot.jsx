@@ -68,7 +68,6 @@ export default function Chatbot() {
             role: "assistant",
             content: result.reply,
             students: result.students,
-            groups: result.groups,
             fromModel: Boolean(result.fromModel),
           },
         ]);
@@ -161,7 +160,7 @@ export default function Chatbot() {
                   <h3>{t("Si mund t’ju ndihmoj?")}</h3>
                   <p>
                     {t(
-                      "Pyetni për borxhet, pagesat, grupet ose mungesat. Mund të shkruani edhe “Ardi pagoi 40 € cash” dhe pagesa ju del gati për konfirmim.",
+                      "Pyetni për borxhet, pagesat ose mungesat. Mund të shkruani edhe “Ardi pagoi 40 € cash” dhe pagesa ju del gati për konfirmim.",
                     )}
                   </p>
                 </div>
@@ -222,16 +221,6 @@ export default function Chatbot() {
                       ))}
                     </div>
                   )}
-                  {!!message.groups?.length && (
-                    <div className="chatbot-results">
-                      {message.groups.map((group) => (
-                        <div key={group.id} className="chatbot-result">
-                          <strong>{group.name}</strong>
-                          <span>{group.detail}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
               ))}
               {busy && (
@@ -245,7 +234,6 @@ export default function Chatbot() {
                 {[
                   "Kush ka borxhin më të vjetër?",
                   "Sa kemi marrë sot?",
-                  "Cilat grupe kanë vende të lira?",
                   "Kush ka munguar më së shumti?",
                   "Cilët nxënës kanë muaj pa faturë?",
                 ].map((question) => (

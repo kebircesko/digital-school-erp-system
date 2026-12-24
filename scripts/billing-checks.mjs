@@ -417,6 +417,53 @@ export async function billingChecks({
       ),
     "Status counts ignore the selected status and invoices sort by month",
   );
+  const noteFor = unpaidList.items[0].id;
+  const sendNote = (note, status) =>
+    request(`/invoices/${noteFor}/note`, "PATCH", { note }, finance, status);
+  await sendNote("  Çmimi 25 €:\n\n\nzbritje për vëlla  ", 200);
+  const noted = await request(`/invoices/${noteFor}`, "GET", undefined, admin);
+  await sendNote("x".repeat(501), 400);
+  await sendNote("", 200);
+  check(
+    noted.note === "Çmimi 25 €:\nzbritje për vëlla" &&
+      (await request(`/invoices/${noteFor}`, "GET", undefined, admin)).note ===
+        "" &&
+      (await db.auditLog.count({
+        where: { entityId: noteFor, action: "INVOICE_NOTE_UPDATE" },
+      })) === 2,
+    "Optional invoice note can be written, limited, cleared and is audited",
+  );
+  const owedList = await listOf(
+    "/invoices?status=OWED&sort=studentName:asc&limit=200",
+  );
+  check(
+    owedList.total ===
+      (await db.invoice.count({
+        where: { status: { in: ["UNPAID", "PARTIAL"] } },
+      })) &&
+      owedList.items.every((row, i, rows) => {
+        const first = rows.find((other) => other.studentId === row.studentId);
+        return row.period > first.period
+          ? row.payFirst?.period === first.period
+          : row.payFirst === null;
+      }),
+    "Owed months come oldest first and later ones name the month to pay first",
+  );
+  const months = owedList.items.map((row) => row.period).sort();
+  const [from, to] = [months[0], months.at(-1)];
+  const inRange = await listOf(
+    `/invoices?status=OWED&periodFrom=${from}&periodTo=${to}&limit=200`,
+  );
+  const justFirst = await listOf(
+    `/invoices?status=OWED&periodFrom=${from}&periodTo=${from}&limit=200`,
+  );
+  check(
+    inRange.total === owedList.total &&
+      inRange.totalBalance === owedList.totalBalance &&
+      justFirst.total === months.filter((month) => month === from).length &&
+      (await listOf("/invoices?periodTo=2001-01")).total === 0,
+    "Invoice list and debt total follow the chosen month range",
+  );
   const paidList = await listOf(
     "/invoices?status=PAID&sort=lastPaidAt:desc&limit=200",
   );
@@ -907,38 +954,61 @@ export async function billingChecks({
       }
       await button.click();
     }
-    await openPage("Regjistrimet");
-    await page.getByLabel("Kërko", { exact: true }).fill("Afati");
-    const enrollmentRow = page
+    await openPage("Nxënësit");
+    await page.getByLabel("Kërko nxënës", { exact: true }).fill("Afati");
+    await page
       .locator("tbody tr")
-      .filter({ hasText: "Afati Prova" });
+      .filter({ hasText: "Afati Prova" })
+      .getByRole("button", { name: /^Profili/ })
+      .click();
     const openMenu = (row) =>
       row.getByRole("button", { name: /^Veprime për/ }).click();
-    await enrollmentRow
-      .getByRole("button", { name: "Përfundo", exact: true })
+    const history = page.getByRole("dialog");
+    await history.getByRole("button", { name: /^Regjistrimet/ }).click();
+    await history
+      .getByRole("button", { name: /^Përfundo regjistrimin/ })
       .click();
     await page
       .getByRole("heading", { name: "Përfundo regjistrimin", exact: true })
       .waitFor();
     await page.keyboard.press("Escape");
     check(
-      (await page.getByRole("dialog").count()) === 0 &&
-        (await db.enrollment.findFirst({ where: { studentId: student.id } }))
-          .status === "ACTIVE",
+      (await db.enrollment.findFirst({ where: { studentId: student.id } }))
+        .status === "ACTIVE",
       "Escape cancels enrollment completion",
     );
-    await enrollmentRow
-      .getByRole("button", { name: "Ndërro grupin", exact: true })
+    // Ndërrimi i nivelit: krejt historiku kalon, shumat mbeten njësoj.
+    const moneyOf = async () =>
+      (
+        await db.invoice.findMany({
+          where: { studentId: student.id },
+          orderBy: { number: "asc" },
+        })
+      ).map((row) => `${row.number} ${row.amount} ${row.paidAmount}`);
+    const before = await moneyOf();
+    await history
+      .getByRole("button", { name: "Ndërro nivelin", exact: true })
       .click();
-    await page
-      .getByRole("heading", { name: "Ndërro grupin", exact: true })
-      .waitFor();
-    await page.keyboard.press("Escape");
+    const levelDialog = page.getByRole("dialog", { name: "Ndërro nivelin" });
+    await levelDialog
+      .getByLabel("Niveli", { exact: true })
+      .selectOption({ label: "Programim 15–18 vjeç" });
+    await levelDialog.getByRole("button", { name: "Ruaj" }).click();
+    await page.getByText("Niveli u ndryshua.").waitFor();
+    const level = await db.course.findFirst({
+      where: { name: "Programim 15–18 vjeç" },
+    });
+    const elsewhere = {
+      where: { studentId: student.id, courseId: { not: level.id } },
+    };
     check(
-      (await page.getByRole("dialog").count()) === 0 &&
-        (await db.enrollment.count({ where: { studentId: student.id } })) === 1,
-      "Escape cancels group transfer without creating another enrollment",
+      (await db.invoice.count(elsewhere)) === 0 &&
+        (await db.enrollment.count(elsewhere)) === 0 &&
+        (await db.monthlyAttendance.count(elsewhere)) === 0 &&
+        JSON.stringify(await moneyOf()) === JSON.stringify(before),
+      "Changing the level moves the whole history and keeps the money",
     );
+    await page.keyboard.press("Escape");
     await openPage("Faturat");
     await page
       .getByLabel("Kërko faturë ose pagesë", { exact: true })

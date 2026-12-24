@@ -141,6 +141,7 @@ let CoursesController = class CoursesController {
   update(id, dto, req) {
     return (0, finance_1.atomic)(this.db, async (tx) => {
       const { version, ...data } = dto;
+      const old = await tx.course.findUnique({ where: { id } });
       const result = await tx.course.updateMany({
         where: { id, version },
         data: {
@@ -154,6 +155,11 @@ let CoursesController = class CoursesController {
         throw new common_1.ConflictException(
           "Kursi u ndryshua ose nuk ekziston. Rifreskoni listën.",
         );
+      // Niveli ka një grup të vetëm me emrin e vet; ndryshojnë bashkë.
+      await tx.group.updateMany({
+        where: { courseId: id, name: old.name },
+        data: { name: data.name.trim() },
+      });
       await (0, finance_1.audit)(tx, req.user.id, "COURSE_UPDATE", id);
       return tx.course.findUnique({ where: { id } });
     });

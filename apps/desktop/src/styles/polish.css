@@ -483,13 +483,6 @@ tbody tr:last-child td {
   font-size: 15px;
   font-weight: 600;
 }
-.pay-older-note {
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--soft);
-  margin-bottom: 4px;
-  font-size: 13px;
-}
 
 /* --- Profili i nxënësit --- */
 .profile-row {
@@ -1421,4 +1414,142 @@ tbody tr:last-child td {
 .install-app p {
   margin-top: 10px;
   color: var(--muted);
+}
+
+/* --- Muajt që presin pagesën e një muaji më të vjetër --- */
+.invoice-list tr.waiting-month td {
+  background: #fff8ea;
+}
+.invoice-list .pay-first {
+  display: block;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: left;
+  color: #8a4b00;
+  background: #ffe6b8;
+}
+.invoice-list .pay-first:hover {
+  text-decoration: underline;
+}
+.invoice-list .row-actions .pay-invoice:disabled {
+  color: var(--muted);
+  background: var(--soft);
+  cursor: not-allowed;
+}
+.pay-older-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border-radius: 10px;
+  color: #8a4b00;
+  background: #fff3dc;
+}
+.pay-older-note p {
+  margin: 0;
+  font-weight: 600;
+  color: inherit;
+}
+.dark .invoice-list tr.waiting-month td {
+  background: #2d2618;
+}
+.dark .invoice-list .pay-first,
+.dark .pay-older-note {
+  color: #ffd48a;
+  background: #46371a;
+}
+.payment-total.total-debt {
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.payment-total.total-debt strong {
+  color: #b42318;
+}
+.dark .payment-total.total-debt strong {
+  color: #ff9d92;
+}
+/* --- Faturat: nga muaji deri te muaji --- */
+.month-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.month-range > span:not(.month-filter) {
+  color: var(--muted);
+  font-size: 12px;
+}
+/* --- Shënimi opsional në faturë --- */
+.invoice-note {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+}
+.invoice-note textarea {
+  width: 100%;
+  margin-top: 6px;
+  resize: vertical;
+}
+.invoice-note small {
+  color: var(--muted);
+}
+.invoice-note-text {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.invoice-note-text p {
+  margin: 4px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.invoice-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+/* --- Një vend për çdo format të vijueshmërisë --- */
+.attendance-drop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  padding: 22px;
+  margin: 16px 22px;
+  border: 1.5px dashed var(--border);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.attendance-drop .upload-label {
+  display: inline-flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+.attendance-template {
+  padding: 0 22px 16px;
+}
+.attendance-template > summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+.pdf-attendance-import {
+  padding: 0 0 16px;
+}
+.pdf-attendance-import > p,
+.pdf-attendance-import > fieldset {
+  margin: 12px 22px;
+}
+.attendance-import .error {
+  margin: 12px 22px;
 }

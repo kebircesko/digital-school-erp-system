@@ -284,9 +284,7 @@ try {
     "Language switch preserves open forms",
   );
   await switchLanguage("en");
-  await dialog
-    .getByLabel("Continue with a group and the first invoice")
-    .uncheck();
+  await dialog.getByLabel("Continue with level and first invoice").uncheck();
   await dialog.getByLabel("Last name", { exact: true }).fill("Test Surname");
   await dialog.getByLabel("Date of birth", { exact: true }).fill("2010-05-05");
   await dialog
@@ -311,8 +309,6 @@ try {
   await page.getByRole("table").getByText("Active", { exact: true }).waitFor();
   await openSections();
   for (const [nav, heading, add, field] of [
-    ["Courses", "Courses", "Add course", "Course name"],
-    ["Groups", "Groups", "Add group", "Group name"],
     ["Users", "Users", "Add user", "First name"],
   ]) {
     await openSections();
@@ -322,6 +318,12 @@ try {
     await page.getByRole("dialog").getByLabel(field, { exact: true }).waitFor();
     await page.keyboard.press("Escape");
   }
+  await sidebar
+    .getByRole("button", { name: "Levels and prices", exact: true })
+    .click();
+  await page
+    .getByRole("heading", { name: "Levels and prices", exact: true })
+    .waitFor();
   await sidebar.getByRole("button", { name: "Invoices", exact: true }).click();
   await page.getByRole("table").getByText("Unpaid", { exact: true }).waitFor();
   await page

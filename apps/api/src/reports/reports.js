@@ -157,7 +157,12 @@ let ReportService = class ReportService {
             },
           },
         },
-        invoice: true,
+        invoice: {
+          include: {
+            course: { select: { name: true } },
+            group: { select: { name: true } },
+          },
+        },
       },
       orderBy: {
         payment: {
@@ -173,8 +178,8 @@ let ReportService = class ReportService {
       groupNames = new Map();
     let total = new client_1.Prisma.Decimal(0);
     const rows = allocations.map((a) => {
-      courseNames.set(a.invoice.courseId, a.invoice.courseName);
-      groupNames.set(a.invoice.groupId, a.invoice.groupName);
+      courseNames.set(a.invoice.courseId, a.invoice.course.name);
+      groupNames.set(a.invoice.groupId, a.invoice.group.name);
       const day = a.payment.paidAt.toISOString().slice(0, 10);
       for (const [map, key] of [
         [daily, day],

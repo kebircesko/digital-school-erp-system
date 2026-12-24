@@ -58,46 +58,24 @@ export async function erpDesktopSmoke(credentials) {
       .getByRole("button", { name: "Shto përdorues", exact: true })
       .click();
     let modal = page.getByRole("dialog");
-    await modal.getByLabel("Emri", { exact: true }).fill("Instruktor UI");
+    await modal.getByLabel("Emri", { exact: true }).fill("Financa UI");
     await modal
       .getByLabel("Emaili", { exact: true })
-      .fill("instructor-ui@test.invalid");
+      .fill("finance-ui@test.invalid");
     await modal.getByLabel(/Fjalëkalimi/).fill(credentials.password);
-    await modal.getByLabel("Roli", { exact: true }).selectOption("INSTRUCTOR");
+    await modal.getByLabel("Roli", { exact: true }).selectOption("FINANCE");
     await modal.getByRole("button", { name: "Ruaj", exact: true }).click();
+    await page.getByRole("cell", { name: "Financa UI", exact: true }).waitFor();
+    // Çmimi i nivelit vendoset vetë te regjistrimet e reja.
+    await openPage("Nivelet dhe çmimet");
     await page
-      .getByRole("cell", { name: "Instruktor UI", exact: true })
-      .waitFor();
-    await openPage("Kurset");
-    await page.getByRole("button", { name: "Shto kurs", exact: true }).click();
+      .getByRole("row", { name: /Programim 7–14 vjeç/ })
+      .getByRole("button", { name: "Ndrysho" })
+      .click();
     modal = page.getByRole("dialog");
-    await modal.getByLabel("Emri i kursit").fill("Programim UI");
     await modal.getByLabel("Çmimi mujor EUR").fill("85.50");
-    await modal.getByLabel("Kohëzgjatja në muaj").fill("12");
     await modal.getByRole("button", { name: "Ruaj", exact: true }).click();
-    await page
-      .getByRole("cell", { name: "Programim UI", exact: true })
-      .waitFor();
-    await openPage("Grupet");
-    await page.getByRole("button", { name: "Shto grup", exact: true }).click();
-    modal = page.getByRole("dialog");
-    await modal.getByLabel("Emri i grupit").fill("Grupi UI");
-    await modal
-      .getByLabel("Kursi", { exact: true })
-      .getByRole("option", { name: "Programim UI" })
-      .waitFor({ state: "attached" });
-    await modal
-      .getByLabel("Kursi", { exact: true })
-      .selectOption({ label: "Programim UI" });
-    await modal
-      .getByLabel("Instruktori", { exact: true })
-      .getByRole("option", { name: "Instruktor UI" })
-      .waitFor({ state: "attached" });
-    await modal
-      .getByLabel("Instruktori", { exact: true })
-      .selectOption({ label: "Instruktor UI" });
-    await modal.getByRole("button", { name: "Ruaj", exact: true }).click();
-    await page.getByRole("cell", { name: "Grupi UI", exact: true }).waitFor();
+    await page.getByRole("cell", { name: /85[.,]50/ }).waitFor();
     await openPage("Nxënësit");
     await page.getByLabel("Kërko nxënës", { exact: true }).waitFor();
     await page.keyboard.press("n");
@@ -109,38 +87,36 @@ export async function erpDesktopSmoke(credentials) {
       .getByLabel("Emri i prindit / kujdestarit")
       .fill("Prind Sintetik");
     await modal.getByLabel("Telefoni i prindit").fill("+383 44000000");
-    await modal.getByLabel("Vazhdo me grupin dhe faturën e parë").uncheck();
+    await modal.getByLabel("Vazhdo me nivelin dhe faturën e parë").uncheck();
     await modal.getByRole("button", { name: "Ruaj nxënësin" }).click();
     await page.getByText("Nxënës ERP UI", { exact: true }).waitFor();
-    await openPage("Regjistrimet");
     await page
-      .getByRole("button", { name: "Shto regjistrim", exact: true })
+      .locator("tbody tr")
+      .filter({ hasText: "Nxënës ERP UI" })
+      .getByRole("button", { name: "Regjistro në nivel" })
       .click();
     modal = page.getByRole("dialog");
-    await modal
-      .getByLabel("Kërko: Nxënësi", { exact: true })
-      .fill("Nxënës ERP");
-    await modal.getByRole("option", { name: /Nxënës ERP UI/ }).click();
-    await modal
-      .getByLabel("Grupi", { exact: true })
-      .getByRole("option", { name: "Grupi UI · Instruktor UI", exact: true })
-      .waitFor({ state: "attached" });
-    await modal
-      .getByLabel("Grupi", { exact: true })
-      .selectOption({ label: "Grupi UI · Instruktor UI" });
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[role="dialog"] select[aria-label="Niveli"]')
+          ?.selectedOptions[0].textContent === "Programim 7–14 vjeç",
+    );
     await modal
       .getByLabel("Data e fillimit")
       .fill(new Date().toISOString().slice(0, 7) + "-01");
     assert.equal(
       await modal.getByLabel("Çmimi individual mujor EUR").inputValue(),
       "85.50",
-      "Choosing the group fills the course price",
+      "The level follows the age and fills its price",
     );
     await modal.getByLabel("Çmimi individual mujor EUR").fill("85,50");
     await modal.getByLabel("Zbritja mujore EUR").fill("5.50");
     await modal.getByRole("button", { name: "Ruaj", exact: true }).click();
+    await modal.waitFor({ state: "hidden" });
     await page
-      .getByRole("cell", { name: "Nxënës ERP UI", exact: true })
+      .locator("tbody tr")
+      .filter({ hasText: "Nxënës ERP UI" })
+      .filter({ hasText: "Programim 7–14 vjeç" })
       .waitFor();
     await openPage("Faturat");
     await page
@@ -150,7 +126,7 @@ export async function erpDesktopSmoke(credentials) {
       .getByRole("heading", { name: "Përgatit faturat", exact: true })
       .waitFor();
     await page
-      .getByText("Ngarko vijueshmërinë nga PDF ose Excel", { exact: true })
+      .getByText("Ngarko vijueshmërinë nga PDF, Excel ose CSV", { exact: true })
       .click();
     await mkdir("tests/artifacts", { recursive: true });
     const attendancePath =
@@ -158,6 +134,7 @@ export async function erpDesktopSmoke(credentials) {
     await app.evaluate(({ dialog }, file) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
     }, attendancePath);
+    await page.getByText("S'ke PDF? Shkarko modelin për Excel").click();
     await page
       .getByRole("button", { name: "Shkarko modelin", exact: true })
       .click();
@@ -173,7 +150,7 @@ export async function erpDesktopSmoke(credentials) {
     attendanceSheet.getCell("F2").value = 8;
     attendanceSheet.getCell("G2").value = 2;
     attendanceSheet.getCell("H2").value = 1;
-    await page.getByLabel("Ngarko Excel të mungesave").setInputFiles({
+    await page.getByLabel("Ngarko skedarin e vijueshmërisë").setInputFiles({
       name: "mungesat-ui.xlsx",
       mimeType:
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

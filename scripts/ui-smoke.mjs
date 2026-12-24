@@ -62,7 +62,7 @@ export async function desktopSmoke(credentials) {
       .getByLabel("Email-i i prindit (për njoftime)")
       .fill("prind.ui@test.invalid");
     // Që nga rrjedha e regjistrimit me grup, forma e re e ka këtë opsion aktiv.
-    await modal.getByLabel("Vazhdo me grupin dhe faturën e parë").uncheck();
+    await modal.getByLabel("Vazhdo me nivelin dhe faturën e parë").uncheck();
     await modal.getByRole("button", { name: "Ruaj nxënësin" }).click();
     await page.getByText("Nxënës UI Sintetik", { exact: true }).waitFor();
     await page

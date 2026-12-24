@@ -66,7 +66,7 @@ export async function adminToolsUi({
       .getByText("Kontakto prindin", { exact: true })
       .waitFor();
     await page.getByRole("button", { name: "Nxënësit", exact: true }).click();
-    await page.getByRole("button", { name: "Pa grup", exact: true }).click();
+    await page.getByRole("button", { name: "Pa nivel", exact: true }).click();
     await page.getByText("NoGroup Workflow", { exact: true }).waitFor();
     assert.equal(
       await page.getByText("Arta Workflow", { exact: true }).count(),
@@ -91,9 +91,9 @@ export async function adminToolsUi({
     }
     await fillStudent();
     await modal.getByRole("button", { name: "Vazhdo", exact: true }).click();
-    await modal.getByLabel("Grupi", { exact: true }).selectOption(groupId);
+    await modal.getByLabel("Niveli", { exact: true }).selectOption(groupId);
     await modal
-      .locator(`select[aria-label="Grupi"] option[value="${groupId}"]`)
+      .locator(`select[aria-label="Niveli"] option[value="${groupId}"]`)
       .evaluate((option) => {
         option.textContent = "Grup me emër shumë të gjatë ".repeat(15);
       });

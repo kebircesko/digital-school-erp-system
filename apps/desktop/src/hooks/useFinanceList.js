@@ -6,6 +6,8 @@ const NEWEST = { key: "createdAt", direction: "desc" };
 const LAST_PAID = { key: "lastPaidAt", direction: "desc" };
 // Te faturat me pagesë del i pari ai që ka paguar i fundit.
 const hasPayments = (status) => ["PAID", "PARTIAL"].includes(status);
+// Kërkimi te faturat i rreshton muajt e nxënësit nga më i vjetri.
+const BY_STUDENT = { key: "studentName", direction: "asc" };
 const defaultSort = (status) => (hasPayments(status) ? LAST_PAID : NEWEST);
 // Lista me kërkim, filtra, renditje dhe faqe, e përbashkët për faturat dhe pagesat.
 export function useFinanceList(kind, initialSearch, sortKeys, initialStatus) {
@@ -20,6 +22,8 @@ export function useFinanceList(kind, initialSearch, sortKeys, initialStatus) {
     [filters, setFilters] = useState({
       search: saved.search ?? initialSearch ?? "",
       period: saved.period ?? "",
+      periodFrom: saved.periodFrom ?? "",
+      periodTo: saved.periodTo ?? "",
       status: saved.status ?? initialStatus ?? "",
       method: saved.method ?? "",
     }),
@@ -29,8 +33,18 @@ export function useFinanceList(kind, initialSearch, sortKeys, initialStatus) {
         ? saved.sort
         : defaultSort(saved.status ?? initialStatus),
     );
+  // Muaji dhe renditja para kërkimit; kthehen kur fshihet kërkimi.
+  const [beforeSearch, setBeforeSearch] = useState(null);
+  const invoices = kind === "invoices";
+  const searching = invoices && Boolean(filters.search.trim());
+  const { periodFrom, periodTo } = filters;
+  const hasMonths = Boolean(periodFrom || periodTo);
+  // Kur shihen disa muaj, "Papaguar" është krejt borxhi, edhe pagesat e pjesshme.
+  const wholeDebt =
+    searching || (invoices && hasMonths && periodFrom !== periodTo);
   useRememberFilters(kind, {
     ...filters,
+    ...(beforeSearch && !hasMonths ? beforeSearch.months : {}),
     // Kërkimi i ardhur nga Ctrl+K vlen vetëm për atë hapje.
     search: filters.search === initialSearch ? "" : filters.search,
     sort,
@@ -41,6 +55,10 @@ export function useFinanceList(kind, initialSearch, sortKeys, initialStatus) {
     ...Object.fromEntries(
       Object.entries(filters)
         .map(([key, value]) => [key, value.trim()])
+        .map(([key, value]) => [
+          key,
+          wholeDebt && key === "status" && value === "UNPAID" ? "OWED" : value,
+        ])
         .filter(([, value]) => value),
     ),
   }).toString();
@@ -75,18 +93,57 @@ export function useFinanceList(kind, initialSearch, sortKeys, initialStatus) {
     setPage,
     filters,
     sort,
+    wholeDebt,
+    // Një muaj i vetëm mjafton: "Deri" merr të njëjtin muaj derisa të ndryshohet.
+    setMonths(from, to) {
+      const changedFrom = from !== periodFrom;
+      if (from && to && from > to) {
+        if (changedFrom) to = from;
+        else from = to;
+      } else if (changedFrom && from && !to) to = from;
+      else if (changedFrom && !from && to === periodFrom) to = "";
+      setFilters((previous) => ({
+        ...previous,
+        periodFrom: from,
+        periodTo: to,
+      }));
+      setPage(1);
+    },
     setFilter(key, value) {
-      setFilters((previous) => ({ ...previous, [key]: value }));
+      const next = { ...filters, [key]: value };
+      if (invoices && key === "search") {
+        const starts = !searching && value.trim();
+        if (starts) {
+          setBeforeSearch({ months: { periodFrom, periodTo }, sort });
+          next.periodFrom = next.periodTo = "";
+          if (!hasPayments(filters.status)) setSort(BY_STUDENT);
+        } else if (beforeSearch && !value.trim()) {
+          if (!hasMonths) Object.assign(next, beforeSearch.months);
+          if (sort.key === BY_STUDENT.key) setSort(beforeSearch.sort);
+          setBeforeSearch(null);
+        }
+      }
+      setFilters(next);
       setPage(1);
     },
     clearFilters() {
-      setFilters({ search: "", period: "", status: "", method: "" });
+      setBeforeSearch(null);
+      setFilters({
+        search: "",
+        period: "",
+        periodFrom: "",
+        periodTo: "",
+        status: "",
+        method: "",
+      });
       if (sort.key === LAST_PAID.key) setSort(NEWEST);
       setPage(1);
     },
     setStatus(status) {
       setFilters((previous) => ({ ...previous, status }));
-      setSort(defaultSort(status));
+      setSort(
+        searching && !hasPayments(status) ? BY_STUDENT : defaultSort(status),
+      );
       setPage(1);
     },
     sortBy(key) {

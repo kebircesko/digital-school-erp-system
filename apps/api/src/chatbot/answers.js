@@ -3,7 +3,6 @@
 const { Prisma } = require("@prisma/client");
 const { today, calendarDate, periodDates } = require("../common/finance");
 const { ReportService } = require("../reports/reports");
-const { activeEnrollment } = require("../students/helpers");
 
 const LIMIT = 10;
 const plain = (text) =>
@@ -215,54 +214,6 @@ async function lastPayment(db, plan, english) {
   };
 }
 
-async function freeGroups(db, plan, english) {
-  const groups = await db.group.findMany({
-    where: { status: "ACTIVE" },
-    select: {
-      id: true,
-      name: true,
-      days: true,
-      startTime: true,
-      capacity: true,
-      course: { select: { name: true } },
-      _count: { select: { enrollments: { where: activeEnrollment() } } },
-    },
-  });
-  const days = english
-    ? ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-    : ["", "Hën", "Mar", "Mër", "Enj", "Pre", "Sht", "Die"];
-  const rows = groups
-    .map((row) => ({ ...row, free: row.capacity - row._count.enrollments }))
-    .filter(
-      (row) =>
-        row.free > 0 && matches(`${row.course.name} ${row.name}`, plan.search),
-    )
-    .sort((a, b) => b.free - a.free || a.name.localeCompare(b.name));
-  const free = rows.reduce((sum, row) => sum + row.free, 0);
-  return {
-    reply: rows.length
-      ? (english
-          ? `${rows.length} ${rows.length === 1 ? "group has" : "groups have"} ${free} free places in total.`
-          : `${rows.length} ${rows.length === 1 ? "grup ka" : "grupe kanë"} gjithsej ${free} vende të lira.`) +
-        shown(rows.length, english)
-      : english
-        ? "No active group with free places was found."
-        : "Nuk u gjet asnjë grup aktiv me vende të lira.",
-    students: [],
-    groups: rows.slice(0, LIMIT).map((row) => ({
-      id: row.id,
-      name: row.name,
-      detail: [
-        row.course.name,
-        `${row.days.map((day) => days[day]).join(", ")} ${row.startTime}`,
-        english
-          ? `${row.free} free of ${row.capacity}`
-          : `${row.free} të lira nga ${row.capacity}`,
-      ].join(" · "),
-    })),
-  };
-}
-
 async function absences(db, plan, english) {
   // Pa muaj të kërkuar merret muaji i fundit me mungesa të importuara.
   const period =
@@ -380,7 +331,6 @@ module.exports = {
   debts,
   payments_summary: paymentsSummary,
   last_payment: lastPayment,
-  free_groups: freeGroups,
   absences,
   prepare_payment: preparePayment,
 };

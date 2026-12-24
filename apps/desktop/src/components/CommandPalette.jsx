@@ -107,12 +107,6 @@ export default function CommandPalette({ user, navigation, navigate }) {
         hidden: !canFinance,
       },
       {
-        id: "grades",
-        label: t("Shëno notat"),
-        group: t("Veprime"),
-        run: () => navigate("grades"),
-      },
-      {
         id: "debts",
         label: t("Shiko borxhet me vonesë"),
         group: t("Veprime"),

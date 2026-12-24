@@ -19,6 +19,8 @@ import { discountText } from "./Pill";
 import RegisteredDate from "./RegisteredDate";
 import DiscountDialog from "./DiscountDialog";
 import EndEnrollmentDialog from "./EndEnrollmentDialog";
+import LevelDialog from "./LevelDialog";
+import { programLabel } from "../services/levels";
 import MissingInvoiceMonths from "./MissingInvoiceMonths";
 import YearList from "./YearList";
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
@@ -72,12 +74,17 @@ export default function StudentHistory({
   const [revision, setRevision] = useState(0);
   const updates = useSchoolUpdates();
   const [ending, setEnding] = useState(null);
+  const [leveling, setLeveling] = useState(null);
   const [discounting, setDiscounting] = useState(null);
   const [paying, setPaying] = useState(false);
   const [notice, setNotice] = useState("");
   const [allEnrollments, setAllEnrollments] = useState(false);
   const [chosen, setChosen] = useState(null);
-  useDialog(close, false, !invoice && !ending && !paying && !discounting);
+  useDialog(
+    close,
+    false,
+    !invoice && !ending && !leveling && !paying && !discounting,
+  );
   const [data, setData] = useState(null),
     [error, setError] = useState("");
   useEffect(() => {
@@ -100,6 +107,19 @@ export default function StudentHistory({
       setError(e.message);
     }
   }
+  if (leveling)
+    return (
+      <LevelDialog
+        enrollment={leveling}
+        name={name}
+        close={() => setLeveling(null)}
+        saved={() => {
+          setLeveling(null);
+          setNotice(t("Niveli u ndryshua."));
+          setRevision((v) => v + 1);
+        }}
+      />
+    );
   if (ending)
     return (
       <EndEnrollmentDialog
@@ -151,10 +171,10 @@ export default function StudentHistory({
   const tabs = [
     data?.invoices && ["invoices", t("Faturat"), data.invoices.length],
     data?.payments && ["payments", t("Pagesat"), data.payments.length],
-    data && ["courses", t("Kurset"), data.enrollments.length],
+    data && ["courses", t("Regjistrimet"), data.enrollments.length],
     (student || canManageTasks) && [
       "notes",
-      student ? t("Notat dhe njoftimet") : t("Detyrat"),
+      student ? t("Njoftimet") : t("Detyrat"),
     ],
   ].filter(Boolean);
   const tab = tabs.some(([key]) => key === chosen) ? chosen : tabs[0]?.[0];
@@ -162,7 +182,7 @@ export default function StudentHistory({
   const enrollments = [...(data?.enrollments ?? [])].sort(
     (a, b) => (b.status === "ACTIVE") - (a.status === "ACTIVE"),
   );
-  // Grupet ku nxënësi mëson sot.
+  // Regjistrimet që vlejnë sot.
   const current = enrollments.filter(
     (e) =>
       e.startDate.slice(0, 10) <= calendarDay() &&
@@ -221,14 +241,13 @@ export default function StudentHistory({
               )}
               {data && (
                 <div className="profile-group">
-                  <dt>{current.length > 1 ? t("Grupet") : t("Grupi")}</dt>
+                  <dt>{t("Niveli")}</dt>
                   {current.map((e) => (
                     <dd key={e.id}>
-                      {e.group.name}
-                      <small>{e.course.name}</small>
+                      {programLabel(e.course.name, e.group.name)}
                     </dd>
                   ))}
-                  {!current.length && <dd>{t("Pa grup")}</dd>}
+                  {!current.length && <dd>{t("Pa nivel")}</dd>}
                 </div>
               )}
               {editNote && (
@@ -253,9 +272,10 @@ export default function StudentHistory({
                   {t("Regjistro faturën")}
                 </button>
               )}
-              {enroll && (
+              {/* Me nivel aktiv, regjistrimi i dytë do të faturohej dy herë. */}
+              {enroll && !current.length && (
                 <button className="secondary" onClick={enroll}>
-                  {t("Regjistro në kurs / grup")}
+                  {t("Regjistro në nivel")}
                 </button>
               )}
               {edit && (
@@ -395,7 +415,7 @@ export default function StudentHistory({
             <p className="muted">{t("Ende nuk ka pagesa.")}</p>
           ))}
         {tab === "courses" && !enrollments.length && (
-          <p className="muted">{t("Ende nuk është regjistruar në kurs.")}</p>
+          <p className="muted">{t("Ende nuk është regjistruar në nivel.")}</p>
         )}
         {tab === "courses" && (
           <section>
@@ -404,7 +424,7 @@ export default function StudentHistory({
               .map((e) => (
                 <div className="profile-row" key={e.id}>
                   <div>
-                    {e.course.name} / {e.group.name}
+                    {programLabel(e.course.name, e.group.name)}
                     <small>
                       {date(e.startDate)} →{" "}
                       {e.endDate ? date(e.endDate) : t("Pa afat")}
@@ -437,19 +457,27 @@ export default function StudentHistory({
                         : t("Shto zbritje")}
                     </button>
                   )}
+                  {canManageEnrollments && e.status === "ACTIVE" && (
+                    <button
+                      className="secondary"
+                      onClick={() => setLeveling(e)}
+                    >
+                      {t("Ndërro nivelin")}
+                    </button>
+                  )}
                   {canManageEnrollments &&
                     e.status === "ACTIVE" &&
                     e.startDate.slice(0, 10) <= calendarDay() &&
                     (!e.endDate || e.endDate.slice(0, 10) >= calendarDay()) && (
                       <button
                         className="secondary"
-                        aria-label={t("Largo {0} nga {1}", [
+                        aria-label={t("Përfundo regjistrimin e {0} te {1}", [
                           name,
                           e.group.name,
                         ])}
                         onClick={() => setEnding(e)}
                       >
-                        {t("Largo nga grupi")}
+                        {t("Përfundo regjistrimin")}
                       </button>
                     )}
                 </div>

@@ -52,7 +52,6 @@ function ClassicLookup({
       controller.abort();
     };
   }, [endpoint, search, exclude]);
-  const selected = rows.find((row) => row.id === value);
   return (
     <label>
       {label}
@@ -82,16 +81,9 @@ function ClassicLookup({
         {rows.map((r) => (
           <option key={r.id} value={r.id}>
             {r.name ?? `${r.firstName} ${r.lastName}`}
-            {r.instructor?.name ? ` · ${r.instructor.name}` : ""}
           </option>
         ))}
       </select>
-      {selected?.instructor?.name && (
-        <small>
-          {t("Instruktori: ")}
-          <strong>{selected.instructor.name}</strong>
-        </small>
-      )}
       {error && <small className="field-error">{tm(error)}</small>}
     </label>
   );

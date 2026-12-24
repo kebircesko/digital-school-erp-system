@@ -38,11 +38,10 @@ bazë**. Duhet internet; të dhënat e shkollës nuk ruhen në telefon.
 ## Asistenti AI
 
 Administratori dhe financa mund të pyesin për borxhet, pagesat e marra (ditë,
-javë ose muaj), pagesën e fundit të një nxënësi, vendet e lira në grupe,
-mungesat dhe muajt pa faturë. Nga lista e borxheve hapet pagesa ose mesazhi
-WhatsApp. Kur shkruani "Ardi pagoi 40 € cash", pagesa del e plotësuar;
-regjistrohet vetëm kur e konfirmoni. Shifrat vijnë nga databaza dhe nuk i
-dërgohen Groq.
+javë ose muaj), pagesën e fundit të një nxënësi, mungesat dhe muajt pa faturë.
+Nga lista e borxheve hapet pagesa ose mesazhi WhatsApp. Kur shkruani "Ardi pagoi
+40 € cash", pagesa del e plotësuar; regjistrohet vetëm kur e konfirmoni. Shifrat
+vijnë nga databaza dhe nuk i dërgohen Groq.
 
 ## Puna e shpejtë nga çdo faqe
 
@@ -51,33 +50,29 @@ dërgohen Groq.
   (`Cmd+K` në Mac) e aktivizon kërkimin; **Shiko listën e plotë** hap listën me
   kërkimin të plotësuar.
 - **Veprim i ri** hap menjëherë regjistrimin e nxënësit, faturës ose pagesës.
-  Pas krijimit të nxënësit hapet profili; **Regjistro në kurs / grup** e ka
-  nxënësin të zgjedhur paraprakisht. Kontrolloni grupin dhe çmimin para
-  ruajtjes.
+  Pas krijimit të nxënësit hapet profili; **Regjistro në nivel** e ka nxënësin
+  të zgjedhur paraprakisht. Kontrolloni nivelin dhe çmimin para ruajtjes.
 - Numrat te **Përmbledhja** hapin listat përkatëse. Nxënësit aktivë/joaktivë
   hapen të filtruar; arkëtimet hapin raportin për sot, këtë muaj ose këtë vit.
-- Klikimi mbi emrin e kursit ose grupit hap regjistrimet përkatëse. **Shiko të
-  gjitha** heq këtë kufizim.
 - Te **Borxhet**, klikoni numrin e faturës për ta parë, regjistruar pagesën ose
   printuar direkt në të njëjtën faqe.
 - **Kthehu** hap faqen paraprake brenda aplikacionit. **Mbyll** në një profil
   ose formular ju kthen te faqja ku po punonit.
 
-Veprimet e shkrimit janë të disponueshme për administratorin dhe financat;
-instruktori ruan qasjen e tij për lexim.
+Veprimet e shkrimit janë të disponueshme për administratorin dhe financat.
 
 ## Përgatitja e shkollës
 
-1. Te **Përdoruesit**, krijoni llogaritë për instruktorë dhe financat. Përdorni
-   fjalëkalime të veçanta, së paku 12 karaktere.
-2. Te **Kurset**, krijoni kursin, çmimin mujor dhe kohëzgjatjen.
-3. Te **Grupet**, zgjidhni kursin dhe instruktorin, caktoni ditët, orën dhe
-   kapacitetin.
-4. Te **Nxënësit**, regjistroni të dhënat e nxënësit dhe kontaktin e prindit.
-5. Te **Regjistrimet**, zgjidhni nxënësin dhe grupin. Vendosni datat, çmimin
-   individual dhe zbritjen mujore. Te **Zbritja vlen për** caktoni sa muaj vlen;
-   pastaj faturat dalin me çmimin e plotë. Kontrolloni çmimin para ruajtjes;
-   është i pavarur nga ndryshimet e mëvonshme të çmimit të kursit.
+Ka vetëm dy nivele: **Programim 7–14 vjeç** dhe **Programim 15–18 vjeç**.
+
+1. Te **Përdoruesit**, krijoni llogaritë për financat. Përdorni fjalëkalime të
+   veçanta, së paku 12 karaktere.
+2. Te **Nivelet dhe çmimet**, caktoni çmimin mujor të secilit nivel. Çmimi i ri
+   vlen vetëm për regjistrimet e reja.
+3. Te **Nxënësit**, regjistroni nxënësin. Niveli zgjidhet vetë sipas
+   datëlindjes, por mund ta ndërroni. Caktoni datën, çmimin individual dhe
+   zbritjen. Te **Zbritja vlen për** caktoni sa muaj vlen; pastaj faturat dalin
+   me çmimin e plotë.
 
 Në fushat monetare përdorni pikën dhjetore: `80.50`. Shuma e faturës është çmimi
 individual minus zbritja, përpara vendimit përfundimtar të adminit. Çdo muaj i
@@ -131,9 +126,9 @@ dokumentit; ruajtja shkarkon PDF-në origjinale. Mbyllja ju kthen te fatura.
 
 ## Faturat dhe pagesat
 
-Puna e përditshme bëhet te **Faturat**. Në menu shfaqen vetëm Përmbledhja,
-Nxënësit, Faturat dhe Raportet. Kurset, grupet, regjistrimet dhe borxhet janë te
-**Organizimi**; përdoruesit, historiku dhe backup-i te **Administrimi**.
+Puna e përditshme bëhet te **Faturat**. Në menu shfaqen Përmbledhja, Nxënësit,
+Faturat, Borxhet dhe Raportet. Nivelet, përdoruesit, historiku dhe backup-i janë
+te **Administrimi**.
 
 1. Hapni **Faturat → Lista e faturave**. Kërkoni nxënësin ose numrin; sipas
    nevojës filtroni muajin dhe statusin. Lista tregon shumën, pagesën dhe
@@ -141,8 +136,8 @@ Nxënësit, Faturat dhe Raportet. Kurset, grupet, regjistrimet dhe borxhet janë
    X ditë”, “Afati sot” ose “Vonesë X ditë”. Faturat e paguara dhe të anuluara
    nuk kanë numërim ditësh.
 2. Për faturë të re, administratori shtyp **Regjistro faturën**, zgjedh nxënësin
-   dhe muajin. Kursi/grupi, data, valuta dhe shuma plotësohen nga regjistrimi.
-   Mund të ndryshoni shumën; për ndryshim nga propozimi kërkohet arsye.
+   dhe muajin. Niveli, data, valuta dhe shuma plotësohen nga regjistrimi. Mund
+   të ndryshoni shumën; për ndryshim nga propozimi kërkohet arsye.
 3. Shtypni **Ruaj faturën**. Hapet e njëjta faturë me mundësinë për të
    regjistruar pagesën menjëherë, ose për ta mbyllur dhe paguar më vonë.
 4. Për faturë ekzistuese, përdorni **Hap**, dyklik në rresht ose **Paguaj**. Te
@@ -156,9 +151,9 @@ Te **Faturat → Faturat e muajit** shfaqen nxënësit që ende nuk kanë fatur�
 muajin e zgjedhur. Kur tetori paguhet plotësisht, regjistrimi që vazhdon shfaqet
 për nëntor. Pagesa e pjesshme mbetet për tetor. Me **Përgatit muajin e
 ardhshëm** hapet lista për muajin vijues. Administratori sheh mungesat e muajit
-paraprak, grupin, instruktorin dhe çmimin; vendos vetë **Zbritjen (€)** dhe
-arsyen për ndryshimin e shumës. Nuk ka zbritje automatike nga mungesat. “Pa të
-dhëna” nuk do të thotë zero mungesa.
+paraprak, nivelin dhe çmimin; vendos vetë **Zbritjen (€)** dhe arsyen për
+ndryshimin e shumës. Nuk ka zbritje automatike nga mungesat. “Pa të dhëna” nuk
+do të thotë zero mungesa.
 
 Te **Ndrysho çmimin**, administratori mund ta shkruajë direkt **Çmimin për këtë
 muaj (€)**, p.sh. 30 € nga çmimi bazë 40 €. Zbritja përditësohet bashkë me
@@ -194,26 +189,20 @@ Emri i nxënësit është i klikueshëm në listën e nxënësve, regjistrimet e
 faturat, listën mujore, regjistrimet në kurse dhe raportet. Hapet profili me
 kontaktet, kurset, historikun dhe faturat. Administratori dhe financat mund të
 ndryshojnë të dhënat ose të shtypin **Paguaj** pranë faturës së papaguar.
-Instruktorët shohin profilin dhe kurset e lejuara pa veprime financiare ose
-ndryshim të dhënash. Te **Njoftimet e pagesave**, klikimi mbi emrin ose butonin
-**Paguaj** hap drejtpërdrejt formularin e pagesës për atë faturë; **Profili**
-hap historikun. Hapja e formularit nuk regjistron pagesë pa shtypur **Ruaj
-pagesën**.
 
-**Ngarko orët dhe mungesat e muajit** është panel i palosshëm sipër listës së
-muajit. Shkarkoni modelin, plotësoni orët dhe mungesat, ngarkojeni dhe
-kontrolloni parashikimin para **Konfirmo importin**. ID-të e nxënësve dhe
-kurseve nuk ndryshohen. Një gabim bllokon të gjithë importin; importi nuk
-ndryshon shumat e faturave ekzistuese.
+**Ngarko vijueshmërinë nga PDF, Excel ose CSV** është panel i palosshëm sipër
+listës së muajit. Një buton i vetëm pranon raportin DSOS në PDF, ose modelin e
+plotësuar si `.xlsx` a `.csv`. Për modelin: shkarkojeni, plotësoni orët,
+ngarkojeni dhe kontrolloni parashikimin para **Konfirmo importin**. ID-të e
+nxënësve dhe kurseve nuk ndryshohen. Një gabim bllokon të gjithë importin;
+importi nuk ndryshon shumat e faturave ekzistuese.
 
-Te **Vijueshmëria nga PDF i DSOS**, zgjidhni grupin në ERP dhe ngarkoni raportin
-mujor PDF deri në 2 MB. Muaji/viti lexohen nga **Period**; emri i klasës lexohet
-nga titulli. Kontrolloni klasën, grupin dhe nxënësit në parashikim. Emrat lidhen
-automatikisht vetëm kur përputhen me një nxënës të vetëm të grupit. Në rast
-emrash të ndryshëm ose të përsëritur, zgjidhni nxënësin për çdo rresht dhe
-shtypni **Kontrollo lidhjet**, pastaj **Konfirmo vijueshmërinë**. Nxënësit pa
-regjistrim në grup duhen regjistruar para importit. Nuk krijohen nxënës ose
-fatura automatikisht. Rishkarkimi i të njëjtit muaj zëvendëson numrat pas
+Raporti mujor PDF i DSOS pranohet deri në 2 MB. Muaji/viti lexohen nga
+**Period**; emri i klasës lexohet nga titulli. Emrat lidhen vetë kur përputhen
+me një nxënës të vetëm të regjistruar për atë muaj. Në rast emrash të ndryshëm
+ose të përsëritur, zgjidhni nxënësin në listë dhe shtypni **Kontrollo lidhjet**,
+pastaj **Konfirmo vijueshmërinë**. Nxënësit që nuk janë në sistem duhen
+regjistruar para importit. Rishkarkimi i të njëjtit muaj zëvendëson numrat pas
 parashikimit; nuk i shton dy herë.
 
 Lista mujore dhe formulari i faturës tregojnë **Prezent (P)** dhe **Mungesa
@@ -245,34 +234,31 @@ Të dhënat e shkollës në PDF konfigurohen me `SCHOOL_NAME`,
 `SCHOOL_FISCAL_NUMBER`, `SCHOOL_BUSINESS_NUMBER`, `SCHOOL_VAT_NUMBER` dhe
 `SCHOOL_CITY` në `.env` të API-së.
 
-## Ndërrimi ose përfundimi i grupit
+## Ndërrimi i nivelit ose përfundimi
 
-Te **Regjistrimet**, përdorni **Ndërro grupin** për një grup tjetër të të
-njëjtit kurs. Ndërrimi fillon më datën 1 të një muaji pas fillimit të
-regjistrimit. Regjistrimi i vjetër ruhet në historik.
+Te profili i nxënësit → **Regjistrimet**, shtypni **Ndërro nivelin**. Kalon
+krejt historiku; çmimi, zbritja, faturat dhe pagesat mbeten njësoj.
 
-Përdorni **Përfundo** për të caktuar fundin e regjistrimit. Nuk lejohet
-përfundimi para muajit tashmë të faturuar. Për ndryshim çmimi individual,
-përfundoni regjistrimin në fund të muajit dhe krijoni të ri nga muaji pasues.
+Përdorni **Përfundo regjistrimin** kur nxënësi largohet. Nuk lejohet përfundimi
+para muajit tashmë të faturuar.
 
-Zbritja ndryshohet pa e përfunduar regjistrimin: te **Regjistrimet** ose te
-profili i nxënësit shtypni **Shto zbritje** / **Ndrysho zbritjen**, shkruani
-shumën dhe zgjidhni për sa muaj vlen. Faturat e lëshuara nuk ndryshojnë.
+Zbritja ndryshohet pa e përfunduar regjistrimin: te profili i nxënësit shtypni
+**Shto zbritje** / **Ndrysho zbritjen**, shkruani shumën dhe zgjidhni për sa
+muaj vlen. Faturat e lëshuara nuk ndryshojnë.
 
 ## Borxhet, raportet dhe historiku
 
 **Borxhet** tregon mbetjen për secilin nxënës dhe faturat përkatëse, me filtra
-sipas muajit, kursit dhe grupit. **Raportet** tregon arkëtimet e vlefshme, me
-interval ditor/mujor/vjetor dhe filtra kurs/grup/metodë pagese. Excel dhe PDF
-përdorin të njëjtët filtra.
+sipas muajit dhe nivelit. **Raportet** tregon arkëtimet e vlefshme, me interval
+ditor/mujor/vjetor dhe filtra nivel/metodë pagese. Excel dhe PDF përdorin të
+njëjtët filtra.
 
 Te **Nxënësit → Historiku**, shihni regjistrimet, faturat dhe pagesat.
-Instruktorët shohin vetëm pjesën mësimore. **Historiku** në sidebar është audit
-log për administratorin.
+**Historiku** në sidebar është audit log për administratorin.
 
-Kur një nxënës/kurs/grup ka histori, çaktivizojeni në vend të fshirjes. Për
-çaktivizim të instruktorit, caktoni paraprakisht instruktor tjetër për grupet
-aktive.
+Kur një nxënës ka histori, çaktivizojeni në vend të fshirjes. Kurset, grupet dhe
+instruktorët e vjetër nuk shfaqen më, por emrat e tyre mbeten te faturat e
+vjetra; grupi i vjetër i secilit nxënës gjendet te shënimi i tij.
 
 ## Kopjet rezervë
 

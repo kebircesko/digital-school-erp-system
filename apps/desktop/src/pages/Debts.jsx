@@ -15,7 +15,7 @@ import {
   MonthFilter,
   Totals,
 } from "../components/ListParts";
-import Lookup from "../components/Lookup";
+import LevelSelect from "../components/LevelSelect";
 import { PaymentEditor } from "../components/PaymentEditor";
 import { useSchoolDay } from "../components/PaymentDeadline";
 import StudentLink from "../components/StudentLink";
@@ -36,12 +36,9 @@ export default function Debts({ user, initialStatus }) {
     [query, setQuery] = useState(search.trim()),
     [status, setStatus] = useState(saved.status ?? initialStatus ?? ""),
     [period, setPeriod] = useState(saved.period ?? ""),
-    [courseId, setCourseId] = useState(saved.courseId ?? ""),
     [groupId, setGroupId] = useState(saved.groupId ?? ""),
     [order, setOrder] = useState(orders[saved.order] ? saved.order : "oldest"),
-    [showFilters, setShowFilters] = useState(
-      Boolean(saved.courseId || saved.groupId),
-    );
+    [showFilters, setShowFilters] = useState(Boolean(saved.groupId));
   const [data, setData] = useState(null),
     [visible, setVisible] = useState(PAGE),
     [error, setError] = useState(""),
@@ -53,7 +50,6 @@ export default function Debts({ user, initialStatus }) {
     search,
     status,
     period,
-    courseId,
     groupId,
     order,
   });
@@ -62,7 +58,7 @@ export default function Debts({ user, initialStatus }) {
     return () => clearTimeout(timer);
   }, [search]);
   const params = new URLSearchParams(
-    Object.entries({ search: query, status, period, courseId, groupId }).filter(
+    Object.entries({ search: query, status, period, groupId }).filter(
       ([, value]) => value,
     ),
   ).toString();
@@ -95,7 +91,6 @@ export default function Debts({ user, initialStatus }) {
     setQuery("");
     setStatus("");
     setPeriod("");
-    setCourseId("");
     setGroupId("");
   }
   async function exportFile(type) {
@@ -185,8 +180,8 @@ export default function Debts({ user, initialStatus }) {
               aria-expanded={showFilters}
               onClick={() => setShowFilters(!showFilters)}
             >
-              {t("Kursi dhe grupi")}
-              {courseId || groupId ? " •" : ""}
+              {t("Niveli")}
+              {groupId ? " •" : ""}
             </button>
             {filtered && (
               <button className="text-button" onClick={clear}>
@@ -197,21 +192,8 @@ export default function Debts({ user, initialStatus }) {
         </div>
         {showFilters && (
           <div className="form-grid debt-course-filters">
-            <Lookup
-              endpoint="/courses"
-              label={t("Kursi")}
-              emptyLabel={t("Të gjitha kurset")}
-              value={courseId}
-              onChange={(id) => {
-                setCourseId(id);
-                setGroupId("");
-              }}
-            />
-            <Lookup
-              key={courseId}
-              endpoint={"/groups" + (courseId ? "?courseId=" + courseId : "")}
-              label={t("Grupi")}
-              emptyLabel={t("Të gjitha grupet")}
+            <LevelSelect
+              emptyLabel={t("Të gjitha nivelet")}
               value={groupId}
               onChange={setGroupId}
             />

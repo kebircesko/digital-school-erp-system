@@ -280,6 +280,15 @@ async function invoicePdf(invoice) {
     );
   }
   let paymentY = totalY + 108;
+  // Shënimi opsional zë vendin e lirë majtas totaleve.
+  if (invoice.note) {
+    text(t("Shënim"), left + 8, totalY + 12, 300, 9, true);
+    doc.font("Regular").fontSize(9);
+    const options = { width: 300, lineGap: 2, height: 200, ellipsis: true };
+    const height = Math.min(200, doc.heightOfString(invoice.note, options));
+    doc.fillColor("#111111").text(invoice.note, left + 8, totalY + 28, options);
+    paymentY = Math.max(paymentY, totalY + 28 + height + 18);
+  }
   function paymentHeader() {
     text(t("Pagesa"), left + 8, paymentY, 340, 9, true);
     paymentY += 17;

@@ -1,3 +1,4 @@
+import { programLabel } from "../services/levels";
 import DateInput from "./DateInput";
 import { t, tm } from "../services/i18n.js";
 import CancelRecord from "./CancelRecord";
@@ -190,7 +191,14 @@ export function InvoiceDialog({
   const [several, setSeveral] = useState(false);
   const [cancelling, setCancelling] = useState(null);
   const [payAmount, setPayAmount] = useState("");
-  useDialog(close, correcting || paymentBusy, !several && !cancelling);
+  // null = shënimi nuk po ndryshohet.
+  const [noteDraft, setNoteDraft] = useState(null);
+  const [noteBusy, setNoteBusy] = useState(false);
+  useDialog(
+    close,
+    correcting || paymentBusy || noteBusy,
+    !several && !cancelling,
+  );
   useEffect(() => {
     setId(initialId);
     setPayment(pay);
@@ -203,6 +211,7 @@ export function InvoiceDialog({
   useEffect(() => {
     const controller = new AbortController();
     setDebts(null);
+    setNoteDraft(null);
     setError("");
     api(`/invoices/${id}`, {
       signal: controller.signal,
@@ -234,7 +243,28 @@ export function InvoiceDialog({
     bodyRef.current?.scrollTo({ top: 0 });
     printRef.current?.focus({ preventScroll: true });
   }, [notice, payment, invoice?.paidAmount]);
+  async function saveNote() {
+    setNoteBusy(true);
+    setError("");
+    try {
+      const { note } = await api(`/invoices/${id}/note`, {
+        method: "PATCH",
+        body: JSON.stringify({ note: noteDraft }),
+      });
+      setInvoice((previous) => ({ ...previous, note }));
+      setNoteDraft(null);
+      return true;
+    } catch (e) {
+      setError(e.message);
+      bodyRef.current?.scrollTo({ top: 0 });
+      return false;
+    } finally {
+      setNoteBusy(false);
+    }
+  }
   async function preview(autoPrint = false) {
+    // Shënimi i shkruar por i paruajtur duhet të dalë në letër.
+    if (noteDraft !== null && !(await saveNote())) return;
     await download(
       `/invoices/${id}/pdf`,
       invoice.number + ".pdf",
@@ -250,7 +280,7 @@ export function InvoiceDialog({
       });
       window.dispatchEvent(new Event("billing-updated"));
       setRevision((value) => value + 1);
-      setNotice(t("Afati u përditësua sipas regjistrimit në kurs."));
+      setNotice(t("Afati u përditësua sipas datës së regjistrimit."));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -263,7 +293,12 @@ export function InvoiceDialog({
     setPayment(true);
     setId(row.id);
   }
-  const older = debts?.find((row) => row.period < invoice?.period);
+  const older = debts
+    ?.filter((row) => row.period < invoice?.period)
+    .sort(
+      (a, b) =>
+        a.period.localeCompare(b.period) || a.number.localeCompare(b.number),
+    )[0];
   const canPay =
     payment &&
     debts &&
@@ -280,14 +315,20 @@ export function InvoiceDialog({
   }
   // Kur e vetmja faturë e papaguar është kjo, lista do ta përsëriste.
   const otherDebts = debts?.some((row) => row.id !== id);
+  const debtMonths = new Set(debts?.map((row) => row.period)).size;
+  const debtTotal = (debts ?? []).reduce(
+    (sum, row) =>
+      sum +
+      (cents(String(row.amount)) ?? 0n) -
+      (cents(String(row.paidAmount)) ?? 0n),
+    0n,
+  );
   const outstanding = debts && (
     <OutstandingMonths
       invoices={debts}
       selectedId={id}
       open={openDebt}
       paySeveral={() => setSeveral(true)}
-      hideSelected={Boolean(canPay)}
-      focusPayment={Boolean(payment && older)}
     />
   );
   if (cancelling)
@@ -426,20 +467,31 @@ export function InvoiceDialog({
               ) : (
                 <>
                   {payment && older && (
-                    <p className="notice pay-older-note" role="alert">
-                      {t(
-                        "{0} paguhet pasi të mbyllen muajt më të vjetër. Zgjidhni më poshtë.",
-                        [monthLabel(invoice.period)],
-                      )}
-                    </p>
+                    <div className="pay-older-note" role="alert">
+                      <p>
+                        {t("{0} paguhet pasi të mbyllet {1}.", [
+                          monthLabel(invoice.period),
+                          monthLabel(older.period),
+                        ])}
+                      </p>
+                      <button
+                        type="button"
+                        className="primary"
+                        autoFocus
+                        onClick={() => openDebt(older)}
+                      >
+                        {t("Paguaj {0}", [monthLabel(older.period)])}
+                      </button>
+                    </div>
                   )}
-                  {payment && older && outstanding}
                   <div className="invoice-summary">
                     <div>
-                      <span>{t("Kursi")}</span>
+                      <span>{t("Niveli")}</span>
                       <strong>
                         {invoice.courseName}
-                        <small>{invoice.groupName}</small>
+                        {invoice.groupName !== invoice.courseName && (
+                          <small>{invoice.groupName}</small>
+                        )}
                       </strong>
                     </div>
                     <div>
@@ -504,9 +556,18 @@ export function InvoiceDialog({
               {payment && !debts && (
                 <p role="status">{t("Duke kontrolluar muajt e papaguar…")}</p>
               )}
-              {canPay && outstanding}
               {!canPay && (
                 <>
+                  {invoice.status !== "VOID" && (
+                    <InvoiceNote
+                      note={invoice.note}
+                      studentNote={invoice.student?.notes}
+                      draft={noteDraft}
+                      setDraft={setNoteDraft}
+                      busy={noteBusy}
+                      save={saveNote}
+                    />
+                  )}
                   <h3 className="section-label">
                     {t("Pagesat e kësaj fature")}
                   </h3>
@@ -566,6 +627,16 @@ export function InvoiceDialog({
               <strong>{formatCents(cents(payAmount) ?? 0n)} €</strong>
             </div>
           )}
+          {canPay && otherDebts && (
+            <div className="payment-total total-debt">
+              <span>
+                {debtMonths > 1
+                  ? t("Borxhi gjithsej · {0} muaj", [debtMonths])
+                  : t("Borxhi gjithsej")}
+              </span>
+              <strong>{formatCents(debtTotal)} €</strong>
+            </div>
+          )}
           <button
             type="button"
             className="secondary"
@@ -589,6 +660,90 @@ export function InvoiceDialog({
         </div>
       </section>
     </div>
+  );
+}
+const NOTE_LIMIT = 500;
+// Shënim opsional për prindin, p.sh. pse është çmimi me zbritje; del në printim.
+function InvoiceNote({ note, studentNote, draft, setDraft, busy, save }) {
+  const fromStudent = studentNote?.trim().slice(0, NOTE_LIMIT);
+  if (draft === null)
+    return (
+      <div className="invoice-note">
+        {note && (
+          <div className="invoice-note-text">
+            <strong>{t("Shënim në faturë")}</strong>
+            <p>{note}</p>
+          </div>
+        )}
+        <div className="invoice-note-actions">
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setDraft(note ?? "")}
+          >
+            {note ? t("Ndrysho shënimin") : t("+ Shto shënim në faturë")}
+          </button>
+          {!note && fromStudent && (
+            <button
+              type="button"
+              className="text-button"
+              title={fromStudent}
+              onClick={() => setDraft(fromStudent)}
+            >
+              {t("Merre nga shënimi i nxënësit")}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  return (
+    <form
+      className="invoice-note"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <label>
+        {t("Shënim në faturë")}
+        <textarea
+          autoFocus
+          rows={3}
+          maxLength={NOTE_LIMIT}
+          value={draft}
+          disabled={busy}
+          placeholder={t("P.sh. çmimi me zbritje për motër e vëlla")}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+      </label>
+      <small>
+        {t("Del në faturën e printuar. Lëre zbrazët nëse s'duhet.")}
+      </small>
+      <div className="invoice-note-actions">
+        <button className="primary" disabled={busy}>
+          {busy ? t("Duke ruajtur…") : t("Ruaj shënimin")}
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy}
+          onClick={() => setDraft(null)}
+        >
+          {t("Anulo")}
+        </button>
+        {fromStudent && draft !== fromStudent && (
+          <button
+            type="button"
+            className="text-button"
+            disabled={busy}
+            title={fromStudent}
+            onClick={() => setDraft(fromStudent)}
+          >
+            {t("Merre nga shënimi i nxënësit")}
+          </button>
+        )}
+      </div>
+    </form>
   );
 }
 // Muajt pa faturë si listë: "2026-09"–"2026-11" bëhet tre muaj.
@@ -822,7 +977,7 @@ export function NewInvoiceDialog({
             ) : studentId && !row && !error ? (
               <p className="invoice-empty">
                 {t(
-                  "Nuk ka regjistrim për faturim në këtë muaj. Kontrollo regjistrimin në kurs ose pagesën e muajit paraprak.",
+                  "Nuk ka regjistrim për faturim në këtë muaj. Kontrollo regjistrimin në nivel ose pagesën e muajit paraprak.",
                 )}
               </p>
             ) : (
@@ -840,7 +995,7 @@ export function NewInvoiceDialog({
                   )}
                   {rows.length > 1 && (
                     <label className="spaced">
-                      {t("Kursi / Grupi")}
+                      {t("Niveli")}
                       <select
                         value={enrollmentId}
                         onChange={(e) => {
@@ -857,7 +1012,7 @@ export function NewInvoiceDialog({
                       >
                         {rows.map((r) => (
                           <option key={r.enrollmentId} value={r.enrollmentId}>
-                            {r.courseName} · {r.groupName}
+                            {programLabel(r.courseName, r.groupName)}
                           </option>
                         ))}
                       </select>
@@ -866,10 +1021,12 @@ export function NewInvoiceDialog({
                   <div className="invoice-summary">
                     {rows.length === 1 && (
                       <div>
-                        <span>{t("Kursi")}</span>
+                        <span>{t("Niveli")}</span>
                         <strong>
                           {row.courseName}
-                          <small>{row.groupName}</small>
+                          {row.groupName !== row.courseName && (
+                            <small>{row.groupName}</small>
+                          )}
                         </strong>
                       </div>
                     )}

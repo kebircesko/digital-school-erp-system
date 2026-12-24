@@ -1,3 +1,4 @@
+import { programLabel } from "../services/levels";
 import { t } from "../services/i18n.js";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
@@ -6,7 +7,6 @@ import { monthLabel } from "../services/format";
 import { InvoiceDialog } from "../components/InvoiceDialog";
 import StudentLink from "../components/StudentLink";
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
-import PdfAttendanceImport from "../components/PdfAttendanceImport";
 import { presentCount } from "../services/attendance";
 import { FilterTabs, Messages } from "../components/ListParts";
 import BatchInvoices, { AttendanceCell } from "../components/BatchInvoices";
@@ -33,7 +33,7 @@ async function loadPending(params, signal) {
 }
 const importStatus = {
   READY: "Gati për faturim",
-  NO_ENROLLMENT: "Pa regjistrim në këtë kurs për muajin e zgjedhur.",
+  NO_ENROLLMENT: "Pa regjistrim në këtë nivel për muajin e zgjedhur.",
   INACTIVE: "Nxënësi është joaktiv.",
   PREVIOUS_UNPAID: "Muaji paraprak nuk është paguar plotësisht.",
   PREVIOUS_MISSING: "Mungon fatura e muajit paraprak.",
@@ -168,12 +168,8 @@ export default function BillingReview({ user, initialPeriod }) {
       />
       {user.role === "ADMIN" && (
         <details className="attendance-disclosure" ref={importPanel}>
-          <summary>{t("Ngarko vijueshmërinë nga PDF ose Excel")}</summary>
+          <summary>{t("Ngarko vijueshmërinë nga PDF, Excel ose CSV")}</summary>
           <AttendanceImport refresh={imported} />
-          <details className="attendance-excel-alternative">
-            <summary>{t("Import nga PDF")}</summary>
-            <PdfAttendanceImport imported={imported} />
-          </details>
         </details>
       )}
       <section className="card monthly-invoices">
@@ -246,8 +242,8 @@ export default function BillingReview({ user, initialPeriod }) {
         )}
         <div className="billing-review-filters">
           <input
-            aria-label={t("Kërko nxënës, kurs ose grup për faturim")}
-            placeholder={t("Kërko nxënës, kurs ose grup…")}
+            aria-label={t("Kërko nxënës ose nivel për faturim")}
+            placeholder={t("Kërko nxënës ose nivel…")}
             value={search}
             maxLength={100}
             disabled={batchBusy}
@@ -325,7 +321,7 @@ export default function BillingReview({ user, initialPeriod }) {
                 <thead>
                   <tr>
                     <th>{t("Nxënësi")}</th>
-                    <th>{t("Kursi")}</th>
+                    <th>{t("Niveli")}</th>
                     <th>{t("Muaji i vijueshmërisë")}</th>
                     <th>{t("Prezent (P)")}</th>
                     <th>{t("Mungesa (A)")}</th>
@@ -473,7 +469,7 @@ export default function BillingReview({ user, initialPeriod }) {
                             <strong>{row.studentName}</strong>
                           </StudentLink>
                           <small>
-                            {row.courseName} · {row.groupName}
+                            {programLabel(row.courseName, row.groupName)}
                           </small>
                         </td>
                         <td>

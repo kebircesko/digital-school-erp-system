@@ -138,8 +138,8 @@ model Group {
   name            String
   courseId        String         @db.Uuid
   course          Course         @relation(fields: [courseId], references: [id])
-  instructorId    String         @db.Uuid
-  instructor      User           @relation(fields: [instructorId], references: [id])
+  instructorId    String?        @db.Uuid
+  instructor      User?          @relation(fields: [instructorId], references: [id])
   days            Int[]
   startTime       String
   durationMinutes Int
@@ -202,6 +202,8 @@ model Invoice {
   groupName          String
   voidReason         String?
   approvalNotes      String              @default("")
+  // Shënim opsional që del në faturën e printuar.
+  note               String              @default("")
   attendanceSnapshot Json?
   createdAt          DateTime            @default(now())
   allocations        PaymentAllocation[]
