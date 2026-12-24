@@ -12,7 +12,7 @@ const release = resolve(
 );
 const executable = {
   linux: () => join(release, "linux-unpacked/digital-school-erp"),
-  win32: () => join(release, "win-unpacked/Shkolla Digjitale ERP.exe"),
+  win32: () => join(release, "win-unpacked/digital-school-erp.exe"),
   darwin: () =>
     join(
       release,
