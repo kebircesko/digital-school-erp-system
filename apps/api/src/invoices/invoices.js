@@ -20,6 +20,7 @@ const auth_1 = require("../auth/auth");
 const query_1 = require("../common/query");
 const { registrationDeadline } = require("../common/billing");
 const { invoicePdf } = require("../reports/invoice");
+const { invoiceDetails } = require("./invoice-details");
 const { missingInvoiceList } = require("../common/invoice-gaps");
 class InvoiceGenerate {
   period;
@@ -402,7 +403,24 @@ let InvoicesController = class InvoicesController {
   }
   async document(id, res) {
     const invoice = await this.detail(id);
-    const data = await invoicePdf(invoice);
+    // "Faturoi": emri te cilësimet, përndryshe ai që e ka regjistruar faturën.
+    const [details, issued] = await Promise.all([
+      invoiceDetails(this.db),
+      this.db.auditLog.findFirst({
+        where: { entityId: id, action: "INVOICE_APPROVE" },
+        include: { user: { select: { name: true } } },
+        orderBy: { createdAt: "asc" },
+      }),
+    ]);
+    const data = await invoicePdf(invoice, {
+      ...details,
+      issuedBy:
+        details.issuer ||
+        (issued?.user?.name ??
+          invoice.allocations.find((row) => !row.payment.reversedAt)?.payment
+            .user?.name) ||
+        "",
+    });
     res
       .type("application/pdf")
       .attachment(invoice.number + ".pdf")

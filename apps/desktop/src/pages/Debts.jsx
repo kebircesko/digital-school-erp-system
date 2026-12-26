@@ -8,7 +8,7 @@ import {
 } from "../hooks/useRememberedFilters";
 import { useSchoolUpdates } from "../hooks/useSchoolUpdates";
 import ActionMenu from "../components/ActionMenu";
-import { InvoiceDialog } from "../components/InvoiceDialog";
+import { InvoiceDialog, NewInvoiceDialog } from "../components/InvoiceDialog";
 import {
   FilterTabs,
   Messages,
@@ -45,6 +45,7 @@ export default function Debts({ user, initialStatus }) {
     [notice, setNotice] = useState(""),
     [paying, setPaying] = useState(null),
     [invoice, setInvoice] = useState(null),
+    [creating, setCreating] = useState(null),
     [messaging, setMessaging] = useState(null);
   useRememberFilters("debts", {
     search,
@@ -222,6 +223,20 @@ export default function Debts({ user, initialStatus }) {
                         .filter(Boolean)
                         .join(" · ")}
                     </small>
+                    {row.missing &&
+                      (user.role === "ADMIN" ? (
+                        <button
+                          className="text-button debt-missing"
+                          title={t("Regjistro faturën")}
+                          onClick={() => setCreating(row.missing)}
+                        >
+                          {t("{0} muaj pa faturë", [row.missing.total])}
+                        </button>
+                      ) : (
+                        <small className="debt-missing">
+                          {t("{0} muaj pa faturë", [row.missing.total])}
+                        </small>
+                      ))}
                   </td>
                   <td>
                     <div className="paid-months">
@@ -233,7 +248,7 @@ export default function Debts({ user, initialStatus }) {
                           }
                           title={`${item.number} · ${item.courseName}`}
                           aria-label={`${item.number} · ${monthLabel(item.period)} · ${item.courseName}`}
-                          onClick={() => setInvoice(item.id)}
+                          onClick={() => setInvoice({ id: item.id })}
                         >
                           {monthLabel(item.period)}
                           {row.invoices.length > 1 &&
@@ -255,13 +270,20 @@ export default function Debts({ user, initialStatus }) {
                     <div className="row-actions">
                       <button
                         className="pay-invoice"
-                        onClick={() => setPaying(row)}
+                        onClick={() =>
+                          setInvoice({ id: row.invoices[0].id, pay: true })
+                        }
                       >
                         {t("Paguaj")}
                       </button>
                       <ActionMenu
                         label={t("Veprime për {0}", [row.studentName])}
                         items={[
+                          // Me filtër rreshti mund të mos i tregojë krejt muajt.
+                          (row.invoices.length > 1 || filtered) && {
+                            label: t("Paguaj disa muaj bashkë"),
+                            run: () => setPaying(row),
+                          },
                           {
                             label: t("Kujtesë WhatsApp"),
                             run: () => setMessaging(row),
@@ -271,7 +293,7 @@ export default function Debts({ user, initialStatus }) {
                             label: t("Hap faturën {0}", [
                               monthLabel(item.period),
                             ]),
-                            run: () => setInvoice(item.id),
+                            run: () => setInvoice({ id: item.id }),
                           })),
                         ]}
                       />
@@ -326,9 +348,21 @@ export default function Debts({ user, initialStatus }) {
       )}
       {invoice && (
         <InvoiceDialog
-          id={invoice}
+          {...invoice}
           user={user}
           close={() => setInvoice(null)}
+        />
+      )}
+      {creating && (
+        <NewInvoiceDialog
+          initialStudent={creating.student}
+          initialPeriod={creating.period}
+          initialCourseId={creating.courseId}
+          close={() => setCreating(null)}
+          created={(created) => {
+            setCreating(null);
+            setInvoice({ id: created.id, pay: true });
+          }}
         />
       )}
       {messaging && (

@@ -165,7 +165,10 @@ const actions = {
     return t("Ndryshim zbritjeje");
   },
   get ENROLLMENT_TRANSFER() {
-    return t("Ndërrim grupi");
+    return t("Ndërrim niveli");
+  },
+  get INVOICE_DETAILS_UPDATE() {
+    return t("Ndryshim i të dhënave në faturë");
   },
   get INVOICES_GENERATE() {
     return t("Gjenerim faturash");

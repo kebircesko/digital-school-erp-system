@@ -9,7 +9,7 @@ const formatDate = (value) =>
     : "-";
 
 // A separate invoice layout keeps reports and receipts independent of the invoice design.
-async function invoicePdf(invoice) {
+async function invoicePdf(invoice, school = {}) {
   const doc = new PDFDocument({
     size: "A4",
     margin: 36,
@@ -60,52 +60,13 @@ async function invoicePdf(invoice) {
       .lineTo(end, y)
       .stroke();
   }
-  function bulb() {
-    doc
-      .save()
-      .translate(38, 43)
-      .scale(0.68)
-      .lineWidth(2.1)
-      .strokeColor("#82B950");
-    doc
-      .moveTo(23, 8)
-      .lineTo(23, 65)
-      .bezierCurveTo(6, 78, 4, 95, 16, 105)
-      .bezierCurveTo(25, 113, 42, 111, 49, 102)
-      .bezierCurveTo(59, 88, 48, 74, 38, 65)
-      .lineTo(38, 24)
-      .stroke();
-    doc
-      .moveTo(29, 30)
-      .lineTo(29, 71)
-      .lineTo(20, 82)
-      .lineTo(20, 94)
-      .moveTo(35, 42)
-      .lineTo(35, 74)
-      .lineTo(43, 83)
-      .lineTo(43, 95)
-      .moveTo(28, 80)
-      .lineTo(28, 102)
-      .moveTo(35, 85)
-      .lineTo(35, 102)
-      .stroke();
-    for (const [x, y] of [
-      [23, 5],
-      [38, 20],
-      [29, 26],
-      [35, 38],
-      [20, 97],
-      [43, 98],
-      [28, 105],
-      [35, 105],
-    ])
-      doc.circle(x, y, 3).stroke();
-    doc.restore();
-  }
-  bulb();
+  // Mburoja e shkollës; emri shkruhet si tekst pranë saj.
+  doc.image(resolve(__dirname, "../../assets/logo.png"), left, 44, {
+    fit: [62, 70],
+  });
   text(
     process.env.SCHOOL_NAME || t("SHKOLLA DIGJITALE PRIZREN"),
-    85,
+    110,
     44,
     320,
     14,
@@ -113,22 +74,28 @@ async function invoicePdf(invoice) {
   );
   text(t("FATURË"), 436, 44, 123, 24, true, "right", "#666666");
   text(
-    t("Nr. Fiskal: {0}", [process.env.SCHOOL_FISCAL_NUMBER || "-"]),
-    86,
+    t("Nr. Fiskal: {0}", [
+      school.fiscalNumber || process.env.SCHOOL_FISCAL_NUMBER || "-",
+    ]),
+    110,
     70,
     300,
     9,
   );
   text(
-    t("Nr. i Biznesit: {0}", [process.env.SCHOOL_BUSINESS_NUMBER || "-"]),
-    86,
+    t("Nr. i Biznesit: {0}", [
+      school.businessNumber || process.env.SCHOOL_BUSINESS_NUMBER || "-",
+    ]),
+    110,
     87,
     300,
     9,
   );
   text(
-    t("Nr. i TVSH-së: {0}", [process.env.SCHOOL_VAT_NUMBER || "-"]),
-    86,
+    t("Nr. i TVSH-së: {0}", [
+      school.vatNumber || process.env.SCHOOL_VAT_NUMBER || "-",
+    ]),
+    110,
     104,
     300,
     9,
@@ -284,10 +251,10 @@ async function invoicePdf(invoice) {
   if (invoice.note) {
     text(t("Shënim"), left + 8, totalY + 12, 300, 9, true);
     doc.font("Regular").fontSize(9);
-    const options = { width: 300, lineGap: 2, height: 200, ellipsis: true };
-    const height = Math.min(200, doc.heightOfString(invoice.note, options));
+    const options = { width: 300, lineGap: 2, height: 122, ellipsis: true };
+    const height = Math.min(122, doc.heightOfString(invoice.note, options));
     doc.fillColor("#111111").text(invoice.note, left + 8, totalY + 28, options);
-    paymentY = Math.max(paymentY, totalY + 28 + height + 18);
+    paymentY = Math.max(paymentY, totalY + 28 + height + 10);
   }
   function paymentHeader() {
     text(t("Pagesa"), left + 8, paymentY, 340, 9, true);
@@ -300,7 +267,7 @@ async function invoicePdf(invoice) {
       t("Paguar në"),
       t("Shuma e paguar"),
     ].forEach((label, index) => {
-      doc.fillColor("#A6A6A6").rect(px, paymentY, widths[index], 30).fill();
+      doc.fillColor("#A6A6A6").rect(px, paymentY, widths[index], 21).fill();
       text(
         label,
         px + 4,
@@ -313,7 +280,7 @@ async function invoicePdf(invoice) {
       );
       px += widths[index];
     });
-    paymentY += 30;
+    paymentY += 21;
   }
   paymentHeader();
   const rows = allocations.length ? allocations : [null];
@@ -339,7 +306,7 @@ async function invoicePdf(invoice) {
       doc
         .lineWidth(0.4)
         .strokeColor("#888888")
-        .rect(px, paymentY, w, 34)
+        .rect(px, paymentY, w, 24)
         .stroke();
       text(
         values[index],
@@ -352,7 +319,7 @@ async function invoicePdf(invoice) {
       );
       px += w;
     });
-    paymentY += 34;
+    paymentY += 24;
   }
   if (invoice.status === "VOID")
     text(
@@ -365,14 +332,89 @@ async function invoicePdf(invoice) {
       "left",
       "#B42318",
     );
+  // Fundi i faturës: nënshkrimet, vula, të dhënat e shkollës dhe vërejtja.
+  const FOOTER = 684;
+  if (paymentY + (invoice.status === "VOID" ? 50 : 0) > FOOTER - 78)
+    doc.addPage();
+  // Pa margjinë poshtë, përndryshe teksti i fundit hap faqe të re.
+  doc.page.margins.bottom = 0;
+  const signature = 210;
+  text(t("Faturoi:"), left, FOOTER, signature, 9, false, "center");
+  text(t("Pranoi:"), right - signature, FOOTER, signature, 9, false, "center");
+  if (school.issuedBy)
+    text(school.issuedBy, left, FOOTER + 17, signature, 9, false, "center");
+  line(left, FOOTER + 36, left + signature, "#888888");
+  line(right - signature, FOOTER + 36, right, "#888888");
+  let footerY = FOOTER + 41;
+  text(
+    `${process.env.SCHOOL_NAME || t("SHKOLLA DIGJITALE PRIZREN")} SHPK`,
+    left,
+    footerY,
+    width,
+    9,
+    true,
+  );
+  footerY += 14;
+  for (const [label, value] of [
+    [t("Email:"), school.email],
+    [t("Telefoni:"), school.phone],
+    [t("Adresa:"), school.address],
+  ]) {
+    if (!value) continue;
+    text(label, left, footerY, 55, 8);
+    text(value, left + 46, footerY, 340, 8);
+    footerY += 11.5;
+  }
+  if (school.bankAccount) {
+    footerY += 1;
+    text(
+      t(
+        "Pagesa e faturës të bëhet në: {0} (Numri i faturës të specifikohet në pagesë)",
+        [school.bankAccount],
+      ),
+      left,
+      footerY,
+      width,
+      8,
+    );
+    footerY += 13;
+  }
+  // Vërejtja në një rresht, e ngushtuar sa për gjerësinë e faqes.
+  const warning = t(
+    "Vërejtje: Fatura duhet të paguhet brenda afatit të paraparë në faturë. Pas skadimit të këtij afati llogaritet kamata sipas stopave bankare 0.5% në ditë.",
+  );
+  doc.font("Bold").fontSize(7).fillColor("#111111");
+  const fit = Math.min(1, width / doc.widthOfString(warning));
+  doc.save().translate(left, footerY).scale(fit, 1);
+  doc.text(warning, 0, 0, { lineBreak: false });
+  doc.restore();
+  text(
+    t("Faleminderit për bashkëpunim"),
+    left,
+    footerY + 12,
+    width,
+    8,
+    false,
+    "center",
+  );
+  // Fatura e anuluar nuk vuloset.
+  if (school.stamp && invoice.status !== "VOID")
+    doc.image(
+      Buffer.from(school.stamp, "base64"),
+      // Mbi "Faturoi"; shkrimi i vulës bie sipër tij, që emri të lexohet.
+      left + signature / 2 - 61,
+      FOOTER - 75,
+      { fit: [122, 122] },
+    );
   const range = doc.bufferedPageRange();
   if (range.count > 1)
     for (let n = 0; n < range.count; n++) {
       doc.switchToPage(n);
+      doc.page.margins.bottom = 0;
       text(
         `${n + 1} / ${range.count}`,
         500,
-        780,
+        820,
         59,
         8,
         false,

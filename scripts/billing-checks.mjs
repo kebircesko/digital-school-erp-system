@@ -1009,6 +1009,129 @@ export async function billingChecks({
       "Changing the level moves the whole history and keeps the money",
     );
     await page.keyboard.press("Escape");
+    // Borxhet: më i vjetri paguhet i pari, pastaj muaji tjetër, pastaj fatura që mungon.
+    const levelGroup = await db.group.findFirst({
+      where: { courseId: level.id },
+    });
+    const debtor = await db.student.create({
+      data: {
+        firstName: "Borxhli",
+        lastName: "Radhitës",
+        birthDate: new Date("2010-01-01"),
+        parentName: "Prind",
+        parentPhone: "044000111",
+      },
+    });
+    const thisMonth = new Date();
+    const monthsAgo = (count) =>
+      new Date(
+        Date.UTC(
+          thisMonth.getUTCFullYear(),
+          thisMonth.getUTCMonth() - count,
+          1,
+        ),
+      );
+    const debtorEnrollment = await db.enrollment.create({
+      data: {
+        studentId: debtor.id,
+        courseId: level.id,
+        groupId: levelGroup.id,
+        startDate: monthsAgo(2),
+        monthlyPrice: 40,
+      },
+    });
+    for (const count of [2, 1])
+      await db.invoice.create({
+        data: {
+          number: `BORXH-${count}`,
+          studentId: debtor.id,
+          courseId: level.id,
+          groupId: levelGroup.id,
+          enrollmentId: debtorEnrollment.id,
+          studentName: "Borxhli Radhitës",
+          courseName: level.name,
+          groupName: levelGroup.name,
+          period: monthsAgo(count).toISOString().slice(0, 7),
+          issuedAt: monthsAgo(count),
+          dueDate: monthsAgo(count - 1),
+          subtotal: 40,
+          discount: 0,
+          amount: 40,
+        },
+      });
+    await openPage("Borxhet");
+    await page.getByLabel("Kërko nxënës me borxh").fill("Borxhli");
+    const debtRow = page
+      .locator(".debt-list tbody tr")
+      .filter({ hasText: "Borxhli Radhitës" });
+    await debtRow.getByRole("button", { name: "1 muaj pa faturë" }).waitFor();
+    await debtRow.getByRole("button", { name: "Paguaj", exact: true }).click();
+    await page.getByRole("heading", { name: "Fatura BORXH-2" }).waitFor();
+    // Zgjedhja e disa muajve është pranë pagesës.
+    await page
+      .getByRole("button", { name: "Paguaj disa muaj bashkë" })
+      .last()
+      .click();
+    await page.locator(".payment-editor .allocation-row").nth(1).waitFor();
+    check(
+      (await page.locator(".payment-editor .allocation-row").count()) === 2,
+      "Pay opens the choice of several months in one click",
+    );
+    await page.getByRole("button", { name: "Anulo", exact: true }).click();
+    await page.getByRole("button", { name: "Konfirmo pagesën" }).click();
+    await page.getByRole("button", { name: /^Paguaj muajin tjetër/ }).click();
+    await page.getByRole("heading", { name: "Fatura BORXH-1" }).waitFor();
+    await page.keyboard.press("Escape");
+    const debtorPaid = await db.invoice.findMany({
+      where: { studentId: debtor.id },
+      orderBy: { period: "asc" },
+    });
+    check(
+      debtorPaid.map((row) => row.status).join() === "PAID,UNPAID",
+      "Debts pays the oldest month and offers the next one",
+    );
+    // Pagesa e disa muajve: fatura shtypet menjëherë nga e njëjta dritare.
+    await debtRow.getByRole("button", { name: /^Veprime për/ }).click();
+    await debtRow
+      .getByRole("button", { name: "Paguaj disa muaj bashkë" })
+      .click();
+    await page.getByRole("button", { name: "Regjistro pagesën" }).click();
+    const paidDialog = page.getByRole("dialog", { name: "Pagesa u ruajt." });
+    const pdfRequest = page.waitForResponse((response) =>
+      response.url().endsWith("/pdf"),
+    );
+    await paidDialog
+      .getByRole("button", { name: "Shiko PDF për BORXH-1" })
+      .click();
+    check(
+      (await pdfRequest).ok() &&
+        (await paidDialog
+          .getByRole("button", { name: "Printo faturën BORXH-1" })
+          .count()) === 1,
+      "A saved payment offers its invoice for printing",
+    );
+    await page.keyboard.press("Escape");
+    await paidDialog.getByRole("button", { name: "Mbyll" }).last().click();
+    await db.invoice.updateMany({
+      where: { number: "BORXH-1" },
+      data: { paidAmount: 0, status: "UNPAID" },
+    });
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("billing-updated")),
+    );
+    await debtRow.getByRole("button", { name: "1 muaj pa faturë" }).click();
+    await page
+      .getByRole("dialog", { name: "Regjistro faturën" })
+      .getByText("Borxhli Radhitës")
+      .or(page.locator('[role="dialog"] input[value="Borxhli Radhitës"]'))
+      .first()
+      .waitFor();
+    check(
+      (await page.getByLabel("Muaji i faturës").inputValue()) ===
+        monthsAgo(0).toISOString().slice(0, 7),
+      "The missing month opens ready to be invoiced",
+    );
+    await page.keyboard.press("Escape");
     await openPage("Faturat");
     await page
       .getByLabel("Kërko faturë ose pagesë", { exact: true })

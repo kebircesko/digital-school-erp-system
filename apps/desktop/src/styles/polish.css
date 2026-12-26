@@ -1553,3 +1553,58 @@ tbody tr:last-child td {
 .attendance-import .error {
   margin: 12px 22px;
 }
+.debt-list .debt-missing {
+  display: block;
+  margin-top: 4px;
+  padding: 0;
+  color: #8a4b00;
+  font-size: 0.8rem;
+}
+.payment-done .pay-invoice-line {
+  margin: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.payment-done .pay-invoice-line small {
+  display: block;
+}
+.invoice-details-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.invoice-stamp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+}
+.invoice-stamp img {
+  width: 96px;
+  height: 96px;
+  padding: 4px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+.invoice-stamp .invoice-stamp-upload {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.invoice-stamp-upload:focus-within {
+  outline: 2px solid currentColor;
+}
+.invoice-stamp-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}

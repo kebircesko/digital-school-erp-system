@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Prisma } from "@prisma/client";
 import invoiceTools from "../apps/api/src/reports/invoice.js";
+import detailsTools from "../apps/api/src/invoices/invoice-details.js";
 const decimal = (value) => new Prisma.Decimal(value);
 const sample = {
   number: "TEST-2026-001",
@@ -53,4 +54,30 @@ test("long names and many payments paginate without creating empty footer pages"
   });
   assert.ok(pages(pdf) > 1);
   assert.ok(pages(pdf) <= 3, `Unexpected empty pages: ${pages(pdf)}`);
+});
+test("the school footer, signatures and stamp stay on the same page", async () => {
+  // PNG 1×1, sa për të provuar vulën.
+  const stamp =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const school = {
+    fiscalNumber: "000000000",
+    email: "shkolla@test.invalid",
+    phone: "000",
+    address: "Prizren",
+    bankAccount: "Banka 000",
+    issuedBy: "Financa Test",
+  };
+  const images = (pdf) =>
+    (pdf.toString("latin1").match(/\/Subtype \/Image/g) || []).length;
+  const plain = await invoiceTools.invoicePdf(sample, school);
+  const stamped = await invoiceTools.invoicePdf(sample, { ...school, stamp });
+  const voided = await invoiceTools.invoicePdf(
+    { ...sample, status: "VOID" },
+    { ...school, stamp },
+  );
+  assert.equal(pages(stamped), 1);
+  assert.ok(images(stamped) > images(plain));
+  assert.equal(images(voided), images(plain));
+  detailsTools.checkStamp(stamp);
+  assert.throws(() => detailsTools.checkStamp("bm90IGFuIGltYWdl"));
 });

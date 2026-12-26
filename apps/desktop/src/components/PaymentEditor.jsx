@@ -1,11 +1,11 @@
 import DateInput from "./DateInput";
 import { t, tm } from "../services/i18n.js";
 import { useState, useEffect } from "react";
-import { X } from "lucide-react";
+import { Eye, Printer, X } from "lucide-react";
 
 import { useDialog } from "../hooks/useDialog";
 import { usePaymentFocus } from "../hooks/usePaymentFocus";
-import { api } from "../services/api";
+import { api, download } from "../services/api";
 import Lookup from "./Lookup";
 
 import AttendanceSummary from "./AttendanceSummary";
@@ -51,7 +51,10 @@ export function PaymentEditor({
     [loading, setLoading] = useState(false);
   const firstAllocatedId = invoices.find((row) => row.id in allocations)?.id;
   const amountRef = usePaymentFocus(firstAllocatedId);
-  useDialog(close, busy);
+  // Pas ruajtjes dritarja mbetet hapur, që fatura të shtypet menjëherë.
+  const [done, setDone] = useState(null);
+  const finish = () => (done ? saved(done.payment) : close());
+  useDialog(finish, busy);
   useEffect(() => {
     setInvoices([]);
     setAllocations({});
@@ -179,7 +182,10 @@ export function PaymentEditor({
         }),
       });
       window.dispatchEvent(new Event("billing-updated"));
-      saved(payment);
+      setDone({
+        payment,
+        invoices: invoices.filter((row) => row.id in allocations),
+      });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -229,6 +235,65 @@ export function PaymentEditor({
       </div>
     );
   };
+  if (done)
+    return (
+      <div className="modal-backdrop">
+        <section
+          className="modal payment-editor payment-done"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("Pagesa u ruajt.")}
+        >
+          <div className="modal-heading">
+            <h2>{t("Pagesa u ruajt.")}</h2>
+            <button aria-label={t("Mbyll")} onClick={finish}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="success" role="status">
+            {done.invoices[0].studentName} · {amount(total)} €
+          </div>
+          {done.invoices.map((row, index) => {
+            const pdf = (mode) =>
+              download(`/invoices/${row.id}/pdf`, `${row.number}.pdf`, mode);
+            return (
+              <div className="pay-invoice-line" key={row.id}>
+                <span>
+                  <strong>{monthLabel(row.period)}</strong>
+                  <small>{row.number}</small>
+                </span>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-label={t("Shiko PDF për {0}", [row.number])}
+                    onClick={() => pdf(true)}
+                  >
+                    <Eye size={16} aria-hidden="true" />
+                    {t("Shiko PDF")}
+                  </button>
+                  <button
+                    type="button"
+                    className="primary"
+                    autoFocus={index === 0}
+                    aria-label={t("Printo faturën {0}", [row.number])}
+                    onClick={() => pdf("print")}
+                  >
+                    <Printer size={16} aria-hidden="true" />
+                    {t("Printo faturën")}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          <div className="modal-actions">
+            <button type="button" className="secondary" onClick={finish}>
+              {t("Mbyll")}
+            </button>
+          </div>
+        </section>
+      </div>
+    );
   return (
     <div className="modal-backdrop">
       <section

@@ -388,8 +388,11 @@ try {
         .locator(".debt-list")
         .getByRole("button", { name: "Paguaj", exact: true })
         .click();
-      await page.getByRole("heading", { name: "Regjistro pagesë" }).waitFor();
-      await page.keyboard.press("Escape");
+      await page.getByRole("heading", { name: "Fatura F-001" }).waitFor();
+      await page
+        .getByRole("button", { name: "Konfirmo pagesën", exact: true })
+        .waitFor();
+      await page.getByRole("button", { name: "Mbyll faturën" }).click();
       await page.getByRole("button", { name: /F-001 · Tetor 2026/ }).click();
       await page.getByRole("heading", { name: "Fatura F-001" }).waitFor();
       await page

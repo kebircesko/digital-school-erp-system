@@ -432,6 +432,28 @@ export async function securityGradesChecks({ request, db, smtp }) {
     200,
   );
   await request("/notifications/reminders/run", "POST", {}, finance, 403);
+  // Të dhënat dhe vula e faturës: vetëm administratori, vula vetëm PNG.
+  const invoiceDetails = {
+    fiscalNumber: "000000000",
+    businessNumber: "000000000",
+    vatNumber: "",
+    email: "shkolla@test.invalid",
+    phone: "000",
+    address: "Prizren",
+    bankAccount: "Banka 000",
+    issuer: "Financa Test",
+    stamp: "",
+  };
+  await request("/invoice-details", "GET", undefined, finance, 403);
+  await request("/invoice-details", "PUT", invoiceDetails, finance, 403);
+  await request(
+    "/invoice-details",
+    "PUT",
+    { ...invoiceDetails, stamp: "bm90IGFuIGltYWdl" },
+    admin,
+    400,
+  );
+  await request("/invoice-details", "PUT", invoiceDetails, admin, 200);
   const open = await db.invoice.findFirst({
     where: { status: { in: ["UNPAID", "PARTIAL"] } },
     orderBy: { number: "asc" },

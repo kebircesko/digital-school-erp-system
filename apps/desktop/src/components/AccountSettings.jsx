@@ -4,6 +4,7 @@ import { Moon, ShieldCheck, Sun } from "lucide-react";
 import { t, tm } from "../services/i18n.js";
 import { api } from "../services/api";
 import AutoReminders from "./AutoReminders";
+import InvoiceDetails from "./InvoiceDetails";
 import LanguageSelector from "./LanguageSelector";
 import { useDialog } from "../hooks/useDialog";
 
@@ -134,6 +135,7 @@ export default function AccountSettings({
           </button>
         </div>
         {user.role === "ADMIN" && <AutoReminders />}
+        {user.role === "ADMIN" && <InvoiceDetails />}
 
         <form onSubmit={changePassword}>
           <h3>{t("Ndrysho fjalëkalimin")}</h3>

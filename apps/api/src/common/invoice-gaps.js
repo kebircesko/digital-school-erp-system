@@ -235,4 +235,39 @@ async function missingInvoiceList(db, query) {
   };
 }
 
-module.exports = { invoiceGaps, missingInvoiceList };
+// Muajt pa faturë të disa nxënësve: numri dhe muaji më i vjetër.
+async function missingByStudent(db, studentIds) {
+  if (!studentIds.length) return new Map();
+  const students = await db.student.findMany({
+    where: { id: { in: studentIds }, status: "ACTIVE" },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      enrollments: {
+        select: {
+          courseId: true,
+          startDate: true,
+          endDate: true,
+          course: { select: { name: true } },
+        },
+      },
+      invoices: { select: { courseId: true, period: true, status: true } },
+    },
+  });
+  const result = new Map();
+  for (const { enrollments, invoices, ...student } of students) {
+    const gaps = invoiceGaps(enrollments, invoices);
+    if (!gaps.total) continue;
+    const [first] = gaps.courses
+      .map((course) => ({
+        courseId: course.courseId,
+        period: course.ranges[0].from,
+      }))
+      .sort((a, b) => a.period.localeCompare(b.period));
+    result.set(student.id, { total: gaps.total, student, ...first });
+  }
+  return result;
+}
+
+module.exports = { invoiceGaps, missingInvoiceList, missingByStudent };

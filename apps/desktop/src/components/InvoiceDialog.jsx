@@ -189,6 +189,8 @@ export function InvoiceDialog({
   const [correcting, setCorrecting] = useState(false);
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [several, setSeveral] = useState(false);
+  // Pas pagesës ofrohet muaji tjetër i papaguar.
+  const [justPaid, setJustPaid] = useState(false);
   const [cancelling, setCancelling] = useState(null);
   const [payAmount, setPayAmount] = useState("");
   // null = shënimi nuk po ndryshohet.
@@ -290,15 +292,16 @@ export function InvoiceDialog({
   function openDebt(row) {
     setInvoice(null);
     setNotice("");
+    setJustPaid(false);
     setPayment(true);
     setId(row.id);
   }
-  const older = debts
-    ?.filter((row) => row.period < invoice?.period)
-    .sort(
-      (a, b) =>
-        a.period.localeCompare(b.period) || a.number.localeCompare(b.number),
-    )[0];
+  const oldest = [...(debts ?? [])].sort(
+    (a, b) =>
+      a.period.localeCompare(b.period) || a.number.localeCompare(b.number),
+  )[0];
+  const older = oldest?.period < invoice?.period ? oldest : undefined;
+  const next = justPaid && !payment && oldest?.id !== id ? oldest : undefined;
   const canPay =
     payment &&
     debts &&
@@ -309,6 +312,7 @@ export function InvoiceDialog({
     invoice?.allocations.filter((a) => !a.payment.reversedAt) ?? [];
   function paymentSaved() {
     setPayment(false);
+    setJustPaid(true);
     setNotice(t("Pagesa u ruajt. Fatura për printim përmban edhe pagesën."));
     setRevision((v) => v + 1);
     saved?.();
@@ -324,12 +328,18 @@ export function InvoiceDialog({
     0n,
   );
   const outstanding = debts && (
-    <OutstandingMonths
-      invoices={debts}
-      selectedId={id}
-      open={openDebt}
-      paySeveral={() => setSeveral(true)}
-    />
+    <OutstandingMonths invoices={debts} selectedId={id} open={openDebt} />
+  );
+  // Pranë pagesës, vetëm kur ka më shumë se një faturë të papaguar.
+  const severalButton = debts?.length > 1 && (
+    <button
+      type="button"
+      className="secondary pay-several"
+      disabled={correcting || paymentBusy || noteBusy}
+      onClick={() => setSeveral(true)}
+    >
+      {t("Paguaj disa muaj bashkë")}
+    </button>
   );
   if (cancelling)
     return (
@@ -340,6 +350,7 @@ export function InvoiceDialog({
         done={() => {
           setCancelling(null);
           setPayment(false);
+          setJustPaid(false);
           setNotice(t("Pagesa u anulua. Borxhi u kthye te faturat."));
           setRevision((v) => v + 1);
           saved?.();
@@ -432,6 +443,7 @@ export function InvoiceDialog({
                   {t("Regjistro pagesën")}
                 </button>
               )}
+            {!canPay && severalButton}
             <WhatsAppReminder invoice={invoice} />
             <span className={`invoice-state ${invoice.status.toLowerCase()}`}>
               {invoiceStatuses[invoice.status]}
@@ -637,6 +649,7 @@ export function InvoiceDialog({
               <strong>{formatCents(debtTotal)} €</strong>
             </div>
           )}
+          {canPay && severalButton}
           <button
             type="button"
             className="secondary"
@@ -645,6 +658,16 @@ export function InvoiceDialog({
           >
             {canPay ? t("Anulo") : t("Mbyll")}
           </button>
+          {next && (
+            <button
+              type="button"
+              className="primary"
+              disabled={correcting || noteBusy}
+              onClick={() => openDebt(next)}
+            >
+              {t("Paguaj muajin tjetër · {0}", [monthLabel(next.period)])}
+            </button>
+          )}
           {canPay && (
             <button
               type="submit"

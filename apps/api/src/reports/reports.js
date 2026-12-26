@@ -16,6 +16,7 @@ const finance_1 = require("../common/finance");
 const query_1 = require("../common/query");
 const invoices_1 = require("../invoices/invoices");
 const documents_1 = require("./documents");
+const { missingByStudent } = require("../common/invoice-gaps");
 // Kërkimi nuk dallon ë/e dhe ç/c.
 const plain = (text) =>
   text
@@ -97,11 +98,13 @@ let ReportService = class ReportService {
       row.invoices.push({ ...i, balance: balance.toFixed(2) });
       rows.set(i.studentId, row);
     }
+    const missing = await missingByStudent(this.db, [...rows.keys()]);
     return {
       total: total.toFixed(2),
       overdue: overdue.toFixed(2),
       items: [...rows.values()].map((r) => ({
         ...r,
+        missing: missing.get(r.studentId) ?? null,
         amount: r.amount.toFixed(2),
         overdue: r.overdue.toFixed(2),
       })),
