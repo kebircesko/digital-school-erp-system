@@ -202,6 +202,13 @@ app.whenReady().then(() => {
       version: app.getVersion(),
       changed: serverChanged,
     });
+    const autostart = require("./autostart.cjs").createAutostart(app);
+    try {
+      autostart.refresh();
+    } catch (error) {
+      // Nisja automatike nuk guxon ta ndalë hapjen e programit.
+      console.error(error);
+    }
     require("./setup-ipc.cjs").registerSetup({
       ipcMain,
       dialog,
@@ -210,7 +217,7 @@ app.whenReady().then(() => {
       config,
       server,
       serverAvailable: () => fs.existsSync(path.join(bundle, "apps/api")),
-      autostart: require("./autostart.cjs").createAutostart(app),
+      autostart,
       finish: finishSetup,
     });
   }

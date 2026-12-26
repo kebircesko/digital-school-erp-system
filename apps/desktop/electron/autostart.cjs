@@ -9,12 +9,13 @@ function createAutostart(app) {
       set: (openAtLogin) =>
         app.isPackaged &&
         app.setLoginItemSettings({ openAtLogin, args: ["--hidden"] }),
+      refresh() {},
     };
   const file = path.join(
     app.getPath("appData"),
     "autostart/digital-school-erp.desktop",
   );
-  return {
+  const autostart = {
     get: () => fs.existsSync(file),
     set(enabled) {
       if (!enabled) return fs.rmSync(file, { force: true });
@@ -30,6 +31,16 @@ function createAutostart(app) {
         `[Desktop Entry]\nType=Application\nName=Shkolla Digjitale ERP\nExec="${command}" --hidden\nX-GNOME-Autostart-enabled=true\n`,
       );
     },
+    // Përditësimi e fshin AppImage-in e vjetër dhe i riu ka emër tjetër.
+    refresh() {
+      if (!autostart.get()) return;
+      const command = fs
+        .readFileSync(file, "utf8")
+        .match(/^Exec="((?:\\.|[^"\\])*)"/m)?.[1]
+        .replace(/\\(.)/g, "$1");
+      if (command && !fs.existsSync(command)) autostart.set(true);
+    },
   };
+  return autostart;
 }
 module.exports = { createAutostart };
