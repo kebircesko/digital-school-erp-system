@@ -27,7 +27,7 @@ jobs:
             target: win
           - os: ubuntu-latest
             target: linux
-          - os: macos-14
+          - os: macos-15
             target: mac
             name: mac-arm64
           - os: macos-15-intel
